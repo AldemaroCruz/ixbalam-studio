@@ -115,6 +115,8 @@ jobs:
     if: >-
       success() && needs.security-gate.result == 'success' &&
       github.event_name == 'workflow_dispatch' && inputs.publicar &&
+      github.actor_id == '25622607' && github.run_attempt == 1 &&
+      github.event.sender.id == 25622607 && github.triggering_actor == 'AldemaroCruz' &&
       github.ref == 'refs/heads/main' && github.ref_type == 'branch' &&
       github.event.repository.default_branch == 'main' && !github.event.repository.fork &&
       github.repository_id == '1496864160' && github.repository_owner_id == '25622607'
@@ -129,7 +131,10 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="repos/$GITHUB_REPOSITORY/environments/production"
-          gh api "$endpoint" | jq -e '.name == "production" and .deployment_branch_policy.custom_branch_policies == true'
+          gh api "$endpoint" | jq -e '
+            .name == "production" and .can_admins_bypass == false and
+            .deployment_branch_policy.protected_branches == false and
+            .deployment_branch_policy.custom_branch_policies == true'
           gh api "$endpoint/deployment-branch-policies" | jq -e '
             .total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
 
@@ -140,6 +145,8 @@ jobs:
       success() && needs.site.result == 'success' && needs.security.result == 'success' &&
       needs.security-gate.result == 'success' && needs.production-check.result == 'success' &&
       github.event_name == 'workflow_dispatch' && inputs.publicar &&
+      github.actor_id == '25622607' && github.run_attempt == 1 &&
+      github.event.sender.id == 25622607 && github.triggering_actor == 'AldemaroCruz' &&
       github.ref == 'refs/heads/main' && github.ref_type == 'branch' &&
       github.event.repository.default_branch == 'main' && !github.event.repository.fork &&
       github.repository_id == '1496864160' && github.repository_owner_id == '25622607'
@@ -178,6 +185,7 @@ jobs:
           [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/ixbalam-gh/providers/ixbalam-live$ ]]
           [[ "$SERVICE_ACCOUNT" =~ ^ixbalam-hosting@[a-z][a-z0-9-]+\.iam\.gserviceaccount\.com$ ]]
           [[ "$SITE_ID" =~ ^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$ ]]
+          test "$SERVICE_ACCOUNT" = "ixbalam-hosting@$SITE_ID.iam.gserviceaccount.com"
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
           fingerprint=$(node ci/site.mjs)
           test "$fingerprint" = "fingerprint=$EXPECTED"

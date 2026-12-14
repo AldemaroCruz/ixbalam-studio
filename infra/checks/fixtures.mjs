@@ -13,8 +13,8 @@ const infraPath = '.github/workflows/infra.yml';
 const now = Date.UTC(2026, 0, 1);
 const repository = { id: 1496864160, full_name: repo, owner: { id: 25622607 }, default_branch: 'main', fork: false };
 const config = {
-  admin_id: 'example-admin', admin_number: '111', admin_bucket: 'example-admin-state',
-  plans_bucket: 'example-plans', project_id: 'example-website'
+  admin_id: 'ixbalam-admin-example', admin_number: '111', admin_bucket: 'example-admin-state',
+  plans_bucket: 'example-plans', project_id: 'ixbalam-studio-example'
 };
 const identity = {
   GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
@@ -45,7 +45,7 @@ function gitData(root) {
   const rule = { ruleset_id: 29520048, ruleset_source: repo, ruleset_source_type: 'Repository' };
   const protection = [{ type: 'required_reviewers', prevent_self_review: true, reviewers: [{ type: 'User', reviewer: { id: 14 } }] }];
   const env = name => ({
-    name, id: 7, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+    name, id: 7, can_admins_bypass: false, deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
     protection_rules: protection
   });
   const policies = { total_count: 1, branch_policies: [{ id: 99, name: 'main', type: 'branch' }] };
@@ -171,9 +171,9 @@ export function scenario(root = 'hosting') {
       return new Response(obj.bytes, { headers: { 'x-goog-generation': obj.meta.generation } });
     }
     const name = pathname.split('/').at(-1);
-    assert([config.plans_bucket, root === 'hosting' ? 'ixbalam-tf-222' : config.admin_bucket].includes(name));
+    assert([config.plans_bucket, root !== 'bootstrap' ? 'ixbalam-tf-222' : config.admin_bucket].includes(name));
     return Response.json({
-      name, projectNumber: name === 'ixbalam-tf-222' ? '222' : '111',
+      name, location: 'US-CENTRAL1', projectNumber: name === 'ixbalam-tf-222' ? '222' : '111',
       iamConfiguration: { uniformBucketLevelAccess: { enabled: true }, publicAccessPrevention: 'enforced' },
       versioning: { enabled: name !== config.plans_bucket }, lifecycle: { rule: [{ action: { type: 'Delete' }, condition: { age: 1 } }] },
       ...settings.bucketOverrides
@@ -198,9 +198,13 @@ export function scenario(root = 'hosting') {
         return 'mock';
       },
       storage: (...args) => storage(...args, cloud),
-      workspace: () => ({
+      workspace: directory => ({
         install() { trace.push('install'); settings.afterInstall?.(); },
-        init() { trace.push('init'); settings.afterInit?.(); },
+        init(token, cfg) {
+          assert.equal(directory, root === 'activation' ? 'hosting' : root);
+          assert.equal(cfg.backend.prefix, 'ixbalam/terraform/' + directory);
+          if (root !== 'bootstrap') assert.equal(cfg.vars.enable_deploy, root === 'activation');
+          trace.push('init'); settings.afterInit?.(); },
         show(binary) {
           trace.push('show');
           assert(binary.equals(bytes));

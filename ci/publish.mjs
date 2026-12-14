@@ -10,6 +10,8 @@ const uploadOrigin = 'https://upload-firebasehosting.googleapis.com';
 // Evita el uso accidental fuera del job. La autorización real la imponen WIF e IAM.
 export function checkReleaseJob(env) {
   assert.ok(env.GITHUB_ACTIONS === 'true' && env.GITHUB_JOB === 'deploy' &&
+    env.GITHUB_ACTOR_ID === '25622607' && env.GITHUB_TRIGGERING_ACTOR === 'AldemaroCruz' &&
+    env.GITHUB_RUN_ATTEMPT === '1' &&
     env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === 'refs/heads/main' &&
     env.GITHUB_REPOSITORY_ID === '1496864160' && env.GITHUB_REPOSITORY_OWNER_ID === '25622607' &&
     env.GITHUB_WORKFLOW_REF === 'AldemaroCruz/ixbalam-studio/.github/workflows/ixbalam.yml@refs/heads/main',

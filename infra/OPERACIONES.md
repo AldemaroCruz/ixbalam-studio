@@ -2,21 +2,21 @@
 
 **Estado inicial desactivado.** [Ixbalam Terraform](../.github/workflows/infra.yml) solo admite solicitudes manuales. El PR y los pushes a `main` ejecutan las pruebas de [Ixbalam Studio](../.github/workflows/ixbalam.yml). El merge no autoriza operaciones.
 
-Quedan pendientes de confirmación las identidades WIF administrativas, el bucket remoto inicial y el almacén privado de planes. Tampoco se han autorizado los destinos, la facturación, los entornos ni la revisión privada. Si falta un requisito, mantener el flujo bloqueado. Ninguna prueba simulada demuestra los permisos en Google.
+Quedan pendientes de confirmación las identidades WIF administrativas, el bucket remoto inicial y el almacén privado de planes. La [raíz administrativa](admin/README.md) se valida en CI sin habilitar su ejecución real. Verificar la autorización del destino, la facturación, los entornos y la modalidad de revisión antes de operar. Si falta un requisito, mantener el flujo bloqueado. Ninguna prueba simulada demuestra los permisos en Google.
 
 ## Límites del alta
 
 - `bootstrap` usa un [backend GCS preexistente](https://developer.hashicorp.com/terraform/language/backend/gcs) del proyecto administrativo, con prefijo `ixbalam/terraform/bootstrap`. El bucket que propone crear para la web no puede guardar el estado inicial.
 - `hosting` usa el bucket `ixbalam-tf-<número del proyecto web>` que creó bootstrap, con prefijo `ixbalam/terraform/hosting`. Confirmar la titularidad y el número del proyecto antes de autorizar esta raíz.
 - Ambas raíces usan el workspace `default`, estado remoto versionado, bloqueo nativo y una ejecución por raíz. GitHub no cancela la operación en curso. No se admite repetir un intento.
-- La política admite altas de los recursos enumerados en [plan.mjs](checks/plan.mjs) y recursos esperados sin cambios. Las raíces actuales no tienen fuentes externas de datos. Se rechazan las operaciones fuera de la lista, la deriva, las importaciones, las bajas, las actualizaciones y los reemplazos. No se admiten permisos de publicación. Hosting mantiene `enable_deploy=false`.
-- Revisar los recursos existentes antes de cualquier alta. La asociación de Firebase con un proyecto es irreversible. Una adopción, recuperación, migración, activación de Hosting o modificación de recursos requiere otra revisión. No hay una ruta local de alta ni un encadenamiento de raíces.
+- En bootstrap y hosting la política admite altas de los recursos enumerados en [plan.mjs](checks/plan.mjs) y recursos esperados sin cambios. Estas dos raíces no tienen fuentes externas de datos. Se rechazan las operaciones fuera de la lista, la deriva, las importaciones, las bajas, las actualizaciones y los reemplazos. No se admiten permisos de publicación. Hosting mantiene `enable_deploy=false`.
+- Revisar los recursos existentes antes de cualquier alta. La asociación de Firebase con un proyecto es irreversible. La activación de Hosting requiere su propio plan. Una adopción, recuperación, migración o modificación adicional requiere otra revisión. No hay una ruta local de alta ni un encadenamiento de raíces.
 
 ## Configuración pendiente de autorización
 
 El repositorio debe tener como variables `IXBALAM_INFRA_ENABLED` y la huella del destino de cada raíz autorizada, `IXBALAM_BOOTSTRAP_SHA256` o `IXBALAM_HOSTING_SHA256`. Solo el texto exacto `true` habilita el flujo. No duplicar estas variables a nivel de organización o entorno. Mantener la habilitación ausente hasta una decisión posterior.
 
-Los entornos literales `infra-plan` e `infra-apply` deben existir previamente. Cada uno debe permitir únicamente la política personalizada de tipo rama `main`, sin etiquetas ni comodines. Impedir el bypass. Para `infra-apply` exigir revisores personales autorizados y bloquear la autoaprobación. Hacen falta dos personas distintas para solicitar y aprobar. Si el plan de GitHub o los permisos no permiten estas restricciones y la consulta del historial de revisión, mantener bloqueado el acceso.
+Los entornos literales `infra-plan` e `infra-apply` deben existir previamente. Cada uno debe permitir únicamente la política personalizada de tipo rama `main`, sin etiquetas ni comodines. Impedir el bypass. En el modo predeterminado de `infra-apply` se exigen revisores personales autorizados y se bloquea la autoaprobación. Hacen falta dos personas distintas para solicitar y aprobar en ese modo. Si el plan de GitHub o los permisos no permiten estas restricciones y la consulta del historial de revisión, mantener bloqueado el acceso.
 
 Cada entorno tendrá el mismo secreto de configuración por raíz aprobada, `IXBALAM_BOOTSTRAP_CONFIG` o `IXBALAM_HOSTING_CONFIG`. Son objetos JSON privados de campos de texto. No contienen claves de servicio ni tokens. No definirlos a nivel de repositorio u organización. No copiar sus contenidos en solicitudes, PR, logs ni artefactos.
 
@@ -25,7 +25,7 @@ Cada entorno tendrá el mismo secreto de configuración por raíz aprobada, `IXB
 | `admin_id`, `admin_number` | ID y número del proyecto administrativo autorizado para WIF y almacenamiento |
 | `admin_bucket`, `plans_bucket` | Nombres distintos del bucket inicial y del almacén de planes del proyecto administrativo |
 | `project_id` | ID del proyecto exclusivo de la landing, distinto del administrativo |
-| `billing_account`, `state_location` | Solo bootstrap. Cuenta aprobada y ubicación autorizada en mayúsculas |
+| `billing_account`, `state_location` | Solo bootstrap. Cuenta aprobada y ubicación autorizada `US-CENTRAL1` |
 | `folder_id` | Solo bootstrap. ID de carpeta o cadena vacía si no corresponde |
 | `project_number` | Solo hosting. Número del proyecto de la web ya confirmado |
 
@@ -53,7 +53,21 @@ El job previo solo lee GitHub. Consulta la última corrida push de `ixbalam.yml`
 
 Restringir mediante IAM las cuentas, proyectos, objetos y prefijos. No usar Owner ni Editor. Los buckets requieren acceso uniforme y prevención del acceso público en modo `enforced`. El almacén de planes debe ser exclusivo, sin versionado, retención, bloqueo predeterminado ni borrado recuperable, con una única regla de eliminación por antigüedad de un día. La eliminación física es asíncrona. La autorización caduca a los **60 minutos** de crear el binario en GCS, sin renovación. No conceder borrado ni sustitución del plan, recibo o marcador a las identidades del workflow.
 
-## Dos decisiones manuales
+## Operación por el propietario
+
+Si la variable del repositorio `IXBALAM_SOLO_OWNER` vale exactamente `25622607`, únicamente el propietario AldemaroCruz puede solicitar plan y aplicación. Los dos dispatch deben pertenecer a su cuenta. La condición WIF de infraestructura debe exigir también el actor numérico exacto. El entorno infra-apply debe estar limitado a main y carecer de revisores obligatorios en esta modalidad. Si ya hay revisores, el control no los retira ni acepta una aprobación simulada. Con la variable ausente se conserva la revisión independiente.
+
+En modo de propietario único, el job revisa en privado el plan con una política cerrada antes de guardarlo y antes de ejecutarlo. La segunda solicitud del propietario expresa la decisión de aplicar el plan exacto. No se exige otro revisor ni comentario. Leer la única línea `IXBALAM_PLAN_REF=` del job de plan exitoso. Validar el JSON como datos y comparar SHA, fase, run, intento, vencimiento y lista de cambios antes de enviar los campos de apply. La pérdida de revisión humana independiente aumenta el impacto de un compromiso de la cuenta del propietario.
+
+## Activar la publicación
+
+Después de preparar hosting con el acceso desactivado, reservar una ventana con `IXBALAM_ACTIVATION_ENABLED=true`. Usar `root=activation` para ambas solicitudes. Es una fase lógica con el mismo directorio, configuración, backend, bloqueo y grupo de concurrencia de hosting. El recibo y los objetos de plan tienen una fase distinta. Autorizar los prefijos privados correspondientes. Se exige production limitado exclusivamente a main.
+
+Se admiten tres cambios de disabled de verdadero a falso (cuenta, pool y proveedor) y la creación de dos enlaces IAM exactos. La política verifica el emisor, las condiciones, el mapeo y las salidas. Se acepta una repetición sin cambios. Ante cualquier otra transición se exige revisión. Después de activar, cerrar ambas variables de habilitación. Para comprobar una activación existente usar su propia fase, nunca intentar recrear hosting.
+
+La publicación es otro dispatch de ixbalam.yml desde main por el propietario con publicar=true. El job de infraestructura nunca publica el sitio. Los reintentos de publicación requieren una nueva solicitud.
+
+## Solicitudes con revisión independiente (modo predeterminado)
 
 1. **Plan.** En una etapa autorizada, solicitar `plan` para una sola raíz, con el SHA completo vigente de main. Dejar vacíos los cuatro campos de aplicación. Terraform 1.17.3 usa el lockfile de esa raíz en modo de solo lectura y proveedores 8.12.0. Si no hay altas, finaliza sin guardar un plan.
 2. **Revisión privada.** Consultar el resumen y localizar en el bucket privado `ixbalam/v1/<raíz>/<run>/1/plan.bin` y `receipt.json`. El revisor autorizado debe disponer de un entorno privado aislado para examinar con Terraform 1.17.3 la generación exacta del plan y su contenido completo mediante la función de lectura `show`, sin acceso de escritura a GCP. Verificar previamente el SHA-256, el recibo, el destino y los permisos. Evitar copias persistentes, logs y artefactos. Si no existe ese canal de revisión o no es posible confirmar el alcance, no solicitar ni aprobar la aplicación.

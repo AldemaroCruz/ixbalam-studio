@@ -9,10 +9,10 @@ on:
         required: true
         options: [plan, apply]
       root:
-        description: Raíz
+        description: Fase (activation usa el mismo estado que hosting)
         type: choice
         required: true
-        options: [bootstrap, hosting]
+        options: [bootstrap, hosting, activation]
       sha:
         description: SHA completo vigente de main
         type: string
@@ -38,6 +38,8 @@ concurrency:
 
 env:
   IXBALAM_INFRA_ENABLED: ${{ vars.IXBALAM_INFRA_ENABLED }}
+  IXBALAM_SOLO_OWNER: ${{ vars.IXBALAM_SOLO_OWNER }}
+  IXBALAM_ACTIVATION_ENABLED: ${{ vars.IXBALAM_ACTIVATION_ENABLED }}
   IXBALAM_TARGET_SHA256: ${{ vars[inputs.root == 'bootstrap' && 'IXBALAM_BOOTSTRAP_SHA256' || 'IXBALAM_HOSTING_SHA256'] }}
 
 jobs:

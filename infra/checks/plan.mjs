@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { digits, digest } from './github.mjs';
+import { activationPolicy, checkActivation } from './activation.mjs';
 
 export const terraform = '1.17.3';
 export const lifetime = 60 * 60 * 1000;
@@ -20,21 +21,22 @@ export function configuration(req, raw, lock, approvedTarget) {
   const project = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
   const bucket = /^[a-z][a-z0-9-]{1,61}[a-z0-9]$/;
   assert(project.test(c.admin_id) && project.test(c.project_id) && c.admin_id !== c.project_id);
+  assert(c.admin_id.startsWith('ixbalam-admin-') && /^ixbalam-studio(?:-[a-z0-9-]+)?$/.test(c.project_id));
   assert(digits(c.admin_number) && bucket.test(c.admin_bucket) && bucket.test(c.plans_bucket));
   assert(c.admin_bucket !== c.plans_bucket && digest(lock));
   const vars = { project_id: c.project_id };
   if (bootstrap) {
     assert(/^[A-Z0-9]{6}-[A-Z0-9]{6}-[A-Z0-9]{6}$/.test(c.billing_account));
-    assert(/^[A-Z][A-Z0-9-]{1,31}$/.test(c.state_location));
+    assert(c.state_location === 'US-CENTRAL1');
     assert(c.folder_id === '' || digits(c.folder_id));
     Object.assign(vars, { billing_account: c.billing_account, state_location: c.state_location, folder_id: c.folder_id || null });
   } else {
     assert(digits(c.project_number) && c.project_number !== c.admin_number);
-    vars.enable_deploy = false;
+    vars.enable_deploy = req.root === 'activation';
   }
   const state = bootstrap ? c.admin_bucket : 'ixbalam-tf-' + c.project_number;
   assert(bootstrap || (state !== c.admin_bucket && state !== c.plans_bucket));
-  const backend = { bucket: state, prefix: 'ixbalam/terraform/' + req.root };
+  const backend = { bucket: state, prefix: 'ixbalam/terraform/' + (bootstrap ? 'bootstrap' : 'hosting') };
   const identity = 'ixbalam-infra-' + req.operation;
   const provider = `projects/${c.admin_number}/locations/global/workloadIdentityPools/${identity}/providers/github`;
   const account = `${identity}@${c.admin_id}.iam.gserviceaccount.com`;
@@ -45,7 +47,7 @@ export function configuration(req, raw, lock, approvedTarget) {
 
 function binding(req, cfg) {
   return {
-    version: 1, sha: req.sha, root: req.root, planRun: req.planRun, attempt: req.attempt,
+    version: 2, solo: req.solo, sha: req.sha, root: req.root, planRun: req.planRun, attempt: req.attempt,
     target: cfg.target, backend: cfg.backend, lock: cfg.lock, terraform
   };
 }
@@ -70,6 +72,7 @@ const permissions = ['firebasehosting.sites.get', 'firebasehosting.sites.update'
 
 function allowed(root, c) {
   const bootstrap = root === 'bootstrap';
+  const disabled = root !== 'activation';
   const resources = new Map();
   for (const service of bootstrap ? initial : web) {
     const api = service + '.googleapis.com';
@@ -96,15 +99,15 @@ function allowed(root, c) {
     resources.set('google_firebase_hosting_site.landing', a =>
       assert(a.project === c.project_id && a.site_id === c.project_id && a.deletion_policy === 'PREVENT'));
     resources.set('google_service_account.release', a =>
-      assert(a.project === c.project_id && a.account_id === 'ixbalam-hosting' && a.disabled === true));
+      assert(a.project === c.project_id && a.account_id === 'ixbalam-hosting' && a.disabled === disabled));
     resources.set('google_project_iam_custom_role.release', a => {
       assert(a.project === c.project_id && a.role_id === 'ixbalamHostingRelease');
       assert.deepEqual([...a.permissions].sort(), permissions);
     });
     resources.set('google_iam_workload_identity_pool.github', a =>
-      assert(a.project === c.project_id && a.disabled === true && a.workload_identity_pool_id === 'ixbalam-gh'));
+      assert(a.project === c.project_id && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh'));
     resources.set('google_iam_workload_identity_pool_provider.github', a => {
-      assert(a.project === c.project_id && a.disabled === true && a.workload_identity_pool_id === 'ixbalam-gh');
+      assert(a.project === c.project_id && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh');
       assert(a.workload_identity_pool_provider_id === 'ixbalam-live' && a.oidc.length === 1);
       assert(a.oidc[0].issuer_uri === 'https://token.actions.githubusercontent.com');
     });
@@ -126,6 +129,8 @@ export function inspect(plan, root, cfg) {
     if (publication !== undefined) assert(publication.value === null);
   }
   const expected = allowed(root, cfg);
+  const activate = root === 'activation';
+  if (activate) activationPolicy(expected, cfg);
   const summary = [];
   for (const resource of plan.resource_changes) {
     const { address, type, change, provider_name } = resource;
@@ -133,15 +138,21 @@ export function inspect(plan, root, cfg) {
     assert(!resource.module_address && !resource.deposed && !resource.previous_address && !change.importing);
     const beta = type.startsWith('google_firebase_');
     assert.equal(provider_name, 'registry.terraform.io/hashicorp/' + (beta ? 'google-beta' : 'google'));
-    assert(change.actions.length === 1 && ['create', 'no-op'].includes(change.actions[0]));
+    if (activate) {
+      // Ninguna operación ordinaria obtiene permiso para actualizar o crear IAM.
+      if (change.actions[0] !== 'no-op') summary.push(change.actions[0] + ' ' + address);
+    } else {
+      assert(change.actions.length === 1 && ['create', 'no-op'].includes(change.actions[0]));
+    }
     if (change.actions[0] === 'create') {
       assert(change.before === null);
-      summary.push(`create ${address}`);
+      if (!activate) summary.push(`create ${address}`);
     }
     expected.get(address)(change.after, change);
     expected.delete(address);
   }
   assert(expected.size === 0);
+  if (activate) checkActivation(plan, cfg);
   if (summary.length) assert(plan.applyable);
   return summary.sort();
 }

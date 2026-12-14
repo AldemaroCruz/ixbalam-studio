@@ -13,6 +13,8 @@ run "exact_github_conditions" {
       "assertion.repository_owner_id == '25622607'",
       "assertion.repository_id == '1496864160'",
       "assertion.repository == 'AldemaroCruz/ixbalam-studio'",
+      "assertion.actor_id == '25622607'",
+      "assertion.run_attempt == '1'",
       "assertion.ref_type == 'branch'",
       "assertion.ref == 'refs/heads/main'",
       "assertion.environment == 'production'",
