@@ -1,0 +1,73 @@
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import assert from 'node:assert/strict';
+import { bundle, siteId } from './site.mjs';
+import { checkHead } from './check-head.mjs';
+
+const base = 'https://firebasehosting.googleapis.com/v1beta1/';
+const uploadOrigin = 'https://upload-firebasehosting.googleapis.com';
+
+// Sólo se llama en el job protegido. Durante las pruebas se inyecta un transporte local.
+export async function publish({ site, token, commit, expected, input, verifyHead, transport = fetch }) {
+  const parent = 'sites/' + siteId(site);
+  assert.ok(token && !/\s/.test(token), 'Falta el token de Hosting');
+  assert.match(commit, /^[0-9a-f]{40}$/);
+  assert.equal(typeof verifyHead, 'function', 'Falta la comprobación de main');
+  assert.ok(expected && input.fingerprint === expected, 'El contenido difiere del commit validado');
+
+  async function request(url, body, method = 'POST', binary = false) {
+    const response = await transport(url, {
+      method, redirect: 'error', signal: AbortSignal.timeout(25_000),
+      headers: { authorization: 'Bearer ' + token, 'content-type': binary ? 'application/octet-stream' : 'application/json' },
+      body: binary ? body : JSON.stringify(body)
+    });
+    if (!response.ok) throw new Error('Firebase Hosting devolvió HTTP ' + response.status + ' en ' + new URL(url).pathname);
+    if (binary) { await response.arrayBuffer(); return; }
+    return response.json();
+  }
+
+  const files = Object.create(null);
+  const parts = new Map();
+  for (const [path, content] of input.files) {
+    const compressed = gzipSync(content, { level: 9 });
+    const hash = createHash('sha256').update(compressed).digest('hex');
+    files[path] = hash;
+    parts.set(hash, compressed);
+  }
+  assert.ok(input.files.size > 0 && input.files.size <= 1000);
+  const version = await request(base + parent + '/versions', { config: input.config });
+  assert.equal(version.status, 'CREATED');
+  assert.ok(version.name.startsWith(parent + '/versions/') && /^sites\/[a-z0-9-]+\/versions\/[\w-]+$/.test(version.name));
+  const batch = await request(base + version.name + ':populateFiles', { files });
+  const required = batch.uploadRequiredHashes ?? [];
+  assert.ok(Array.isArray(required));
+  if (required.length) {
+    const target = new URL(batch.uploadUrl);
+    assert.equal(target.origin, uploadOrigin, 'Destino de carga inesperado');
+    assert.equal(target.pathname, '/upload/' + version.name + '/files');
+    assert.ok(!target.username && !target.password && !target.search && !target.hash);
+    for (const hash of required) {
+      assert.ok(parts.has(hash), 'Se solicitó un archivo no validado');
+      await request(target.href + '/' + hash, parts.get(hash), 'POST', true);
+    }
+  }
+
+  const done = await request(base + version.name + '?updateMask=status', { status: 'FINALIZED' }, 'PATCH');
+  assert.equal(done.name, version.name);
+  assert.equal(done.status, 'FINALIZED');
+  // Si hubo otro push durante la carga, la versión queda finalizada, fuera de live.
+  await verifyHead(commit);
+  const release = await request(base + parent + '/releases?versionName=' + encodeURIComponent(version.name),
+    { message: 'Ixbalam Studio · ' + commit });
+  assert.equal(release.version?.name, version.name);
+  return version.name;
+}
+
+if (import.meta.main) {
+  const result = await publish({
+    site: process.env.SITE_ID, token: process.env.HOSTING_TOKEN, commit: process.env.GITHUB_SHA,
+    expected: process.env.EXPECTED, input: bundle(),
+    verifyHead: commit => checkHead(commit, process.env.GH_TOKEN)
+  });
+  console.log('Versión publicada', result);
+}

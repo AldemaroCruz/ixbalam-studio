@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# La huella del sitio incluye los bytes originales, también los de las licencias.
+dist/** -text
+*.webp binary
+*.woff2 binary

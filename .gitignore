@@ -1,0 +1,8 @@
+/referencia/
+/Ixbalam-Prompt-*.txt
+/Ixbalam-*.zip
+node_modules/
+.env
+.env.*
+gha-creds-*.json
+.firebase/

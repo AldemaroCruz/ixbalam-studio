@@ -1,0 +1,42 @@
+PORTADA
+Ingeniería en la nube, ciberseguridad e IA a la medida
+En Ixbalam Studio ayudamos a empresas a llevar sus aplicaciones a la nube, proteger sus sistemas y crear herramientas de inteligencia artificial para el trabajo que sus equipos hacen todos los días.
+
+SERVICIOS
+¿Qué necesita resolver tu equipo?
+
+Infraestructura en la nube
+Si vas a lanzar una aplicación, migrar un sistema o mejorar una plataforma que ya está en producción, te ayudamos a diseñar y poner en marcha la infraestructura. Automatizamos los despliegues y configuramos el monitoreo para que tu equipo pueda publicar cambios con confianza y detectar fallas a tiempo.
+
+Seguridad informática
+Te ayudamos a responder preguntas concretas. ¿Quién puede acceder a tus datos? ¿Qué servicios están expuestos? ¿Qué hallazgos conviene corregir primero? Revisamos la arquitectura, los permisos y la configuración de tus sistemas. Acordamos prioridades con tu equipo y lo acompañamos hasta verificar las correcciones.
+
+Herramientas de IA a la medida
+Tal vez tu equipo dedica horas a buscar información entre documentos, clasificar solicitudes o preparar el mismo reporte cada semana. Tomamos uno de esos procesos y construimos una herramienta que encaje en su forma de trabajar. La probamos con ejemplos reales y definimos qué pasos necesitan revisión humana.
+
+PROCESO
+Cómo trabajamos
+
+01  Entendemos el problema.
+Conversamos con quienes hacen el trabajo, revisamos qué herramientas usan y acordamos cómo sabremos que el proyecto dio resultado.
+
+02  Probamos con un caso real.
+Elegimos un primer alcance que tu equipo pueda evaluar. Puede ser una aplicación desplegada, un acceso crítico corregido o un prototipo de IA que procese tus documentos.
+
+03  Lo dejamos en manos de tu equipo.
+Implementamos lo acordado, documentamos las decisiones y trabajamos con las personas que van a operar la solución.
+
+PROYECTOS
+Lo que construimos
+
+ClipForge
+De videos largos a clips para redes
+Encontrar un buen fragmento en una entrevista o un pódcast puede llevar tanto tiempo como volver a verlo. Con ClipForge, subís tu video y la IA te propone momentos que pueden funcionar como clips. Vos elegís cuáles conservar, ajustás dónde empieza y termina cada uno, corregís los subtítulos automáticos y exportás el video listo para compartir.
+
+LexSV
+Tecnología legal para El Salvador
+Buscar un decreto también implica saber de dónde viene. Con LexSV trabajamos en una plataforma que reúne decretos de la Asamblea Legislativa y publicaciones del Diario Oficial para facilitar la consulta de legislación salvadoreña y su revisión en la fuente original.
+
+CONTACTO
+Hablemos de tu proyecto
+¿Qué querés mejorar, proteger o dejar de hacer a mano? Contanos cómo lo resolvés hoy y qué resultado necesitás. Con eso podemos identificar por dónde empezar.
