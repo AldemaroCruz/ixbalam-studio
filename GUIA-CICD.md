@@ -4,9 +4,9 @@ La landing estática 1.0.0 se valida en cada PR hacia `main`, en cada push a `ma
 
 El repositorio autorizado es [AldemaroCruz/ixbalam-studio](https://github.com/AldemaroCruz/ixbalam-studio). Su propietario tiene el ID `25622607` y el repositorio tiene el ID `1496864160`. La rama por defecto es `main`. El repositorio es público y la API de GitHub confirmó acceso a Environments. En la preparación inicial no había ningún entorno configurado. Las instrucciones de infraestructura y publicación quedan para una aprobación posterior.
 
-## 1. Integrar y probar ahora
+## 1. Validación continua
 
-El kit está integrado en `.github/workflows/ixbalam.yml` y `ci/`. Usá Node.js 24 actualizado y los módulos nativos. El [README](README.md) explica cómo ejecutar las pruebas de navegador. GitHub usa un runner efímero por job. En Ubuntu se abre Chrome en la pantalla virtual Xvfb para probar el puntero de escritorio y el movimiento reducido.
+El flujo se define en `.github/workflows/ixbalam.yml`, `ci/` e `infra/checks/`. Usá Node.js 24 actualizado y los módulos nativos. El [README](README.md) explica cómo ejecutar las pruebas de navegador. GitHub usa un runner efímero por job. En Ubuntu se abre Chrome en la pantalla virtual Xvfb para probar el puntero de escritorio y el movimiento reducido.
 
 ```sh
 node --test
@@ -21,18 +21,18 @@ El segundo comando imprime el SHA-256 de la configuración de Hosting y los nomb
 | Control | Bloquea el despliegue si falla |
 | --- | --- |
 | Validar el sitio | Pruebas de Node, cabeceras, CSP, enlaces, lista de archivos, simulación de publicación y comprobación posterior |
-| Secretos y seguridad del workflow | Gitleaks sobre la historia de Git y la carpeta pública, y actionlint sobre los workflows |
+| Secretos y seguridad del workflow | Gitleaks sobre la historia de Git y la carpeta pública, actionlint sobre los workflows y validación de Terraform en las tres raíces |
 | Security Gate | Exige `success` tanto en `site` como en `security`. Cualquier otro resultado bloquea el flujo. |
 
 `Security Gate` usa `always()` para evaluar los resultados incluso si falla o se omite una dependencia. No descarga código ni necesita permisos. En el registro imprime los dos resultados y termina con código 1 ante `failure`, `cancelled`, `skipped` o cualquier valor desconocido. Si se cancela toda la corrida, GitHub también puede cancelar el propio gate. El despliegue exige el éxito explícito de ambos controles, del gate y de la verificación del entorno. Solo el job de despliegue puede solicitar un token OIDC.
 
 El job de seguridad descarga [Gitleaks 8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) y [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) desde sus versiones oficiales. Comprueba los SHA-256 fijados en el workflow antes de extraer los binarios. Se descarga el historial completo y se censuran los hallazgos. Un fallo de instalación o ejecución detiene el proceso. Si se detecta un secreto real, revocalo o rotalo antes de corregir el historial. No copies el hallazgo en el PR.
 
-Para proteger `main`, se recomienda un ruleset de rama activo sin excepciones de bypass. Exigí PR, el control obligatorio `Security Gate` con GitHub Actions como origen y la rama actualizada antes de integrar. Activá el bloqueo de force pushes y la restricción de eliminación. Estas medidas requieren configuración administrativa aparte. Un job en el workflow por sí solo no protege la rama.
+El [ruleset 29520048](https://github.com/AldemaroCruz/ixbalam-studio/rules/29520048) exige PR, resolución de conversaciones, rama actualizada y `Security Gate` de GitHub Actions (ID `15368`). Bloquea eliminación y force push. No hay excepciones de bypass.
 
 Revisá especialmente los cambios en `.github/workflows/`, `ci/`, `dist/_headers` y las pruebas. Cuando haya otra persona con permisos para revisar, exigí su aprobación para estos cambios. Quien pueda editar el workflow puede alterar las condiciones del gate. GitHub puede aceptar un control obligatorio omitido o neutral. Por eso el gate debe ejecutarse ante dependencias omitidas y conservar un nombre único.
 
-### Alcance del kit
+### Alcance de la validación
 
 - Se espera `dist/` versionado. El job de publicación obtiene el mismo SHA en otro runner y vuelve a calcular la huella antes de autenticarse. No instala dependencias del proyecto ni ejecuta un build con credenciales.
 - El archivo `ci/public-files.txt` enumera exactamente los recursos permitidos. Agregá cada nuevo recurso de forma intencional. La política de `dist/_headers` se convierte en configuración global de Hosting y se excluye del contenido web.
@@ -41,29 +41,17 @@ Revisá especialmente los cambios en `.github/workflows/`, `ci/`, `dist/_headers
 
 Para revisar una corrida, usá `gh run list --branch NOMBRE_DE_RAMA`, `gh run watch ID --exit-status` y `gh pr checks NUMERO`. En un PR se omiten los dos jobs de producción.
 
-## 2. Preparar la infraestructura una sola vez, cuando apruebes avanzar
+## 2. Infraestructura y publicación por GitHub Actions
 
-1. Creá un proyecto exclusivo para la web en la [consola de Firebase](https://console.firebase.google.com/) o agregá Firebase a un proyecto dedicado de GCP. No lo mezcles con datos o secretos de ClipForge. Elegí **Hosting** clásico y confirmá el ID del sitio. No conectes el dominio todavía. No hace falta habilitar la integración automática de GitHub de Firebase.
-2. En GitHub, creá el entorno `production`. En **Deployment branches and tags**, elegí **Selected branches and tags** y agregá una sola regla de tipo rama para `main`. Agregá revisores cuando estén disponibles. El job `production-check` comprueba el entorno y la regla por API antes de habilitar el job con OIDC. Si el entorno falta, la consulta falla o se permiten otras ramas o etiquetas, el flujo se detiene.
-3. Desde el repositorio ejecutá el comando de consulta siguiente. Conservá mayúsculas y minúsculas de `full_name` y el orden de los ID.
+El job `security` valida [Terraform](infra/README.md) después de actionlint y Gitleaks. Usa un runner efímero con lectura de contenido, sin entorno, OIDC ni credenciales de Google. Comprueba el formato, inicializa sin backend con los archivos de bloqueo en modo de solo lectura, valida el esquema y ejecuta pruebas con planes simulados. Un fallo en cualquier raíz hace fallar el job y el Security Gate.
 
-```sh
-gh api 'repos/{owner}/{repo}' --jq '[.full_name, .owner.id, .id] | @tsv'
-```
+### Requisitos antes de la primera operación real
 
-4. Usá Cloud Shell o Bash con gcloud autenticado como administrador de la configuración inicial. El script necesita el ID del proyecto GCP, el nombre completo de GitHub y los dos ID numéricos. Los nombres de variables del ejemplo se sustituyen por valores reales. Sin `--apply` solo imprime el plan, sin invocar gcloud.
-
-```sh
-bash ci/prepare-gcp.sh "$PROJECT_ID" "$OWNER_REPO" "$OWNER_ID" "$REPOSITORY_ID"
-```
-
-Para una simulación con los identificadores verificados, usá `bash ci/prepare-gcp.sh ixbalam-simulacion AldemaroCruz/ixbalam-studio 25622607 1496864160`. El ID de proyecto de ese ejemplo es ficticio. Faltan el ID y número del proyecto dedicado y el ID del sitio de Hosting.
-
-Solo cuando hayas revisado y aprobado la creación de recursos, repetí el comando con el proyecto real y agregá `--apply`. Es un script de alta inicial para recursos nuevos. Si un nombre ya existe o falla a mitad de camino, revisá los recursos creados antes de reanudar los comandos restantes. No reutilices una cuenta con permisos amplios.
-
-El script habilita las APIs requeridas y crea una identidad de despliegue, un rol personalizado con `firebasehosting.sites.get` y `firebasehosting.sites.update`, un pool dedicado, un proveedor OIDC y los enlaces IAM. La cuenta se restringe al proyecto de la web. El proveedor verifica IDs de propietario y repositorio, evento manual, rama, ruta del workflow, entorno y runner de GitHub. Ninguna clave privada se descarga. El token solicitado dura 300 segundos y usa el alcance `firebase.hosting`. La API REST procesa los hashes gzip y recibe una versión con la política de cabeceras. No requiere instalar la CLI de Firebase.
-
-5. Configurá estas tres **variables** del entorno `production` en GitHub. Ninguna contiene una clave.
+1. Autorizar una identidad WIF exclusiva de infraestructura y un backend GCS de administración ya disponible para el estado inicial. Ambos están pendientes de confirmación. El publicador del sitio no recibe permisos de infraestructura ni acceso al estado.
+2. Incorporar en otro PR un workflow manual independiente, con entorno protegido, aprobación del SHA vigente de main y de la huella del plan. Verificar ambos antes de aplicar. El merge solo valida. Las operaciones de alta, migración y recuperación quedan reservadas a GitHub Actions.
+3. Confirmar el proyecto dedicado, la cuenta de facturación, la ubicación del estado y los recursos existentes. Tras autorizar la infraestructura, preparar Hosting con `enable_deploy=false`. Activar su identidad en un plan separado y aprobado.
+4. Para la publicación, el entorno `production` debe admitir exclusivamente la rama `main`. El job `production-check` valida esta restricción antes del job con OIDC. Si falta el entorno o la regla, el flujo se detiene. El token de Hosting dura 300 segundos y usa el alcance `firebase.hosting`.
+5. Las tres variables del entorno `production` provendrán de la salida `production_variables` del plan de activación aplicado. No son claves.
 
 | Variable | Valor |
 | --- | --- |
@@ -89,7 +77,7 @@ Una versión solo llega a live tras finalizar la carga y recibir el estado FINAL
 
 ### Recuperación
 
-En Firebase Console → Hosting → Historial de versiones, elegí una versión anterior conocida y seleccioná **Roll back**. Verificá la página restaurada y corregí el problema en otro PR. En el primer lanzamiento todavía no hay una versión previa. Si fuera necesario, deshabilitá el sitio desde la consola hasta corregirlo. La recuperación no requiere cambiar DNS.
+Para recuperar una versión conocida, prepará un PR que restaure el contenido verificado. Tras integrar el cambio y comprobar el nuevo SHA de `main`, autorizá otra publicación mediante el mismo workflow de GitHub Actions. Si aún no hay una versión estable, corregí el sitio mediante un PR. Para problemas de infraestructura, exigí un plan de recuperación separado y aprobado. No se admite una reversión local ni desde la consola.
 
 ## Documentación oficial
 

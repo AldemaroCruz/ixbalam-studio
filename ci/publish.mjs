@@ -7,8 +7,21 @@ import { checkHead } from './check-head.mjs';
 const base = 'https://firebasehosting.googleapis.com/v1beta1/';
 const uploadOrigin = 'https://upload-firebasehosting.googleapis.com';
 
-// Sólo se llama en el job protegido. Durante las pruebas se inyecta un transporte local.
-export async function publish({ site, token, commit, expected, input, verifyHead, transport = fetch }) {
+// Evita el uso accidental fuera del job. La autorización real la imponen WIF e IAM.
+export function checkReleaseJob(env) {
+  assert.ok(env.GITHUB_ACTIONS === 'true' && env.GITHUB_JOB === 'deploy' &&
+    env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF === 'refs/heads/main' &&
+    env.GITHUB_REPOSITORY_ID === '1496864160' && env.GITHUB_REPOSITORY_OWNER_ID === '25622607' &&
+    env.GITHUB_WORKFLOW_REF === 'AldemaroCruz/ixbalam-studio/.github/workflows/ixbalam.yml@refs/heads/main',
+  'La publicación requiere el job deploy de GitHub Actions en main');
+}
+
+// Las pruebas siempre inyectan un transporte simulado.
+export async function publish({ site, token, commit, expected, input, verifyHead, transport }) {
+  if (!transport) {
+    checkReleaseJob(process.env);
+    transport = fetch;
+  }
   const parent = 'sites/' + siteId(site);
   assert.ok(token && !/\s/.test(token), 'Falta el token de Hosting');
   assert.match(commit, /^[0-9a-f]{40}$/);

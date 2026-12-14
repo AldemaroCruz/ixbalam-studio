@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+*.tfvars
+*.tfvars.json
+*.tfbackend
+*.auto.tfvars*
+override.tf
+*_override.tf
+crash*.log
+*.pem
+*.key
+*.json
+!.terraform.lock.hcl

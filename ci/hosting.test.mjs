@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { bundle, checkMime, readPolicy } from './site.mjs';
 import { checkHead } from './check-head.mjs';
 import { serve } from '../server.mjs';
-import { publish } from './publish.mjs';
+import { checkReleaseJob, publish } from './publish.mjs';
 import { smoke } from './smoke.mjs';
 
 const input = bundle();
@@ -21,6 +21,23 @@ const identity = { site, commit, token: 'simulated-only', expected: input.finger
   verifyHead: async sha => assert.equal(sha, commit) };
 const policy = readFileSync(new URL('../dist/_headers', import.meta.url), 'utf8');
 const directory = join(import.meta.dirname, '../dist');
+
+test('El publicador rechaza la ejecución local, los PR y los jobs de validación', () => {
+  const job = {
+    GITHUB_ACTIONS: 'true', GITHUB_JOB: 'deploy', GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY_ID: '1496864160',
+    GITHUB_REPOSITORY_OWNER_ID: '25622607',
+    GITHUB_WORKFLOW_REF: 'AldemaroCruz/ixbalam-studio/.github/workflows/ixbalam.yml@refs/heads/main'
+  };
+  checkReleaseJob(job);
+  assert.throws(() => checkReleaseJob({}), /job deploy/);
+  for (const change of [
+    { GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_EVENT_NAME: 'push' },
+    { GITHUB_JOB: 'security' }, { GITHUB_REF: 'refs/tags/main' },
+    { GITHUB_REPOSITORY_ID: '0' }, { GITHUB_REPOSITORY_OWNER_ID: '0' },
+    { GITHUB_WORKFLOW_REF: 'otro' }, { GITHUB_ACTIONS: 'false' }
+  ]) assert.throws(() => checkReleaseJob({ ...job, ...change }), /job deploy/);
+});
 
 function simulation(options = {}) {
   const seen = [];
