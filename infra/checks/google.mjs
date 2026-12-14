@@ -42,6 +42,7 @@ export async function exchange(env, cfg, fetcher = fetch) {
 
 function checkBucket(b, name, owner, plans) {
   assert(b.name === name && b.projectNumber === owner);
+  assert(b.location === 'US-CENTRAL1');
   assert(b.iamConfiguration.uniformBucketLevelAccess.enabled === true);
   assert(b.iamConfiguration.publicAccessPrevention === 'enforced');
   if (!plans) return assert(b.versioning.enabled === true);
@@ -65,7 +66,7 @@ export function storage(token, cfg, req, fetcher = fetch) {
       assert(p.name === 'projects/' + number && p.projectId === name && p.state === 'ACTIVE');
     };
     await project(admin_id, admin_number);
-    if (req.root === 'hosting') await project(cfg.project_id, cfg.project_number);
+    if (req.root !== 'bootstrap') await project(cfg.project_id, cfg.project_number);
     checkBucket(await (await get(api + bucket)).json(), plans_bucket, admin_number, true);
     const state = await (await get(api + '/storage/v1/b/' + backend.bucket)).json();
     checkBucket(state, backend.bucket, stateOwner, false);

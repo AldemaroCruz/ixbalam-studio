@@ -29,7 +29,7 @@ export function request(env, event, checkout) {
   assert(Object.keys(input).every(k => ['operation', 'root', 'sha', 'plan_run', 'plan_attempt', 'generation', 'sha256'].includes(k)));
   assert(Object.values(input).every(v => typeof v === 'string' && v.length <= 64));
   const { operation, root, sha, plan_run = '', plan_attempt = '', generation = '', sha256 = '' } = input;
-  assert(['plan', 'apply'].includes(operation) && ['bootstrap', 'hosting'].includes(root));
+  assert(['plan', 'apply'].includes(operation) && ['bootstrap', 'hosting', 'activation'].includes(root));
   assert(/^[a-f0-9]{40}$/.test(sha) && sha === env.GITHUB_SHA && sha === env.GITHUB_WORKFLOW_SHA && sha === checkout);
   if (operation === 'plan') assert([plan_run, plan_attempt, generation, sha256].every(v => v === ''));
   else {
@@ -37,7 +37,14 @@ export function request(env, event, checkout) {
     assert(plan_attempt === '1' && digits(generation) && digest(sha256));
   }
   assert(env.GITHUB_JOB === 'preflight' || env.GITHUB_JOB === operation);
-  return { operation, root, sha, generation, sha256, run: env.GITHUB_RUN_ID,
+  const solo = env.IXBALAM_SOLO_OWNER || '';
+  assert(solo === '' || solo === String(ownerId));
+  if (solo) {
+    assert(env.GITHUB_ACTOR_ID === solo && event.sender?.id === ownerId);
+    assert(env.GITHUB_ACTOR === 'AldemaroCruz' && env.GITHUB_TRIGGERING_ACTOR === env.GITHUB_ACTOR);
+  }
+  if (root === 'activation') assert(env.IXBALAM_ACTIVATION_ENABLED === 'true');
+  return { operation, root, solo, sha, generation, sha256, run: env.GITHUB_RUN_ID,
     planRun: plan_run || env.GITHUB_RUN_ID, attempt: '1', actor: env.GITHUB_ACTOR_ID };
 }
 
@@ -92,13 +99,19 @@ export function checkPush({ sha, runs, run, jobs, check, branch, rules }) {
   assert(checks[0].parameters.required_status_checks.some(c => c.context === gate && c.integration_id === 15368));
 }
 
-export function checkEnvironment(name, env, policies) {
-  assert(['infra-plan', 'infra-apply'].includes(name) && env.name === name && id(env.id));
+export function checkEnvironment(name, env, policies, solo = '') {
+  assert(['production', 'infra-plan', 'infra-apply'].includes(name) && env.name === name && id(env.id));
+  assert(env.can_admins_bypass === false);
   assert(env.deployment_branch_policy.custom_branch_policies === true);
   assert(env.deployment_branch_policy.protected_branches === false);
   assert(policies.length === 1 && policies[0].type === 'branch' && policies[0].name === 'main');
   if (name === 'infra-apply') {
     const required = env.protection_rules.filter(r => r.type === 'required_reviewers');
+    if (solo) {
+      // Un entorno con revisores conserva su política. No se simula una aprobación.
+      assert(solo === String(ownerId) && required.length === 0);
+      return [];
+    }
     assert(required.length === 1 && required[0].prevent_self_review === true);
     const users = required[0].reviewers.filter(r => r.type === 'User').map(r => r.reviewer.id);
     assert(users.length && users.every(id));
@@ -152,6 +165,10 @@ async function planOrigin(get, req) {
   origin(run, workflow, 'workflow_dispatch', req.sha);
   assert(definition.id === run.workflow_id && definition.path === workflow && definition.state === 'active');
   assert(String(run.id) === req.planRun && run.run_attempt === 1 && run.name === 'Ixbalam Terraform');
+  if (req.solo) {
+    assert(req.solo === String(ownerId) && req.actor === req.solo);
+    assert(run.actor?.id === ownerId && run.triggering_actor?.id === ownerId);
+  }
   const jobs = await pages(get, path + '/attempts/1/jobs', 'jobs');
   completed(run, jobs, new Map([
     ['Preflight', 'success'], [`Plan ${req.root}`, 'success'], [`Apply ${req.root}`, 'skipped']
@@ -169,11 +186,16 @@ export async function verifyGitHub(get, req, privileged) {
   const envPath = '/environments/' + name;
   const env = await get(envPath);
   const policies = await pages(get, envPath + '/deployment-branch-policies', 'branch_policies');
-  const users = checkEnvironment(name, env, policies);
+  const users = checkEnvironment(name, env, policies, req.solo);
+  if (req.root === 'activation') {
+    const production = '/environments/production';
+    checkEnvironment('production', await get(production),
+      await pages(get, production + '/deployment-branch-policies', 'branch_policies'));
+  }
   let started;
   if (req.operation === 'apply') {
     started = await planOrigin(get, req);
-    if (privileged) checkApproval(req, await get(`/actions/runs/${req.run}/approvals`), env, users);
+    if (privileged && !req.solo) checkApproval(req, await get(`/actions/runs/${req.run}/approvals`), env, users);
   }
   const path = `/actions/workflows/ixbalam.yml/runs?branch=main&event=push&head_sha=${req.sha}`;
   const runs = await pages(get, path, 'workflow_runs');

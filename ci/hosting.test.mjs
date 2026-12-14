@@ -25,6 +25,7 @@ const directory = join(import.meta.dirname, '../dist');
 test('El publicador rechaza la ejecución local, los PR y los jobs de validación', () => {
   const job = {
     GITHUB_ACTIONS: 'true', GITHUB_JOB: 'deploy', GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_ACTOR_ID: '25622607', GITHUB_TRIGGERING_ACTOR: 'AldemaroCruz', GITHUB_RUN_ATTEMPT: '1',
     GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY_ID: '1496864160',
     GITHUB_REPOSITORY_OWNER_ID: '25622607',
     GITHUB_WORKFLOW_REF: 'AldemaroCruz/ixbalam-studio/.github/workflows/ixbalam.yml@refs/heads/main'
@@ -32,6 +33,7 @@ test('El publicador rechaza la ejecución local, los PR y los jobs de validació
   checkReleaseJob(job);
   assert.throws(() => checkReleaseJob({}), /job deploy/);
   for (const change of [
+    { GITHUB_ACTOR_ID: '1' }, { GITHUB_TRIGGERING_ACTOR: 'otro' }, { GITHUB_RUN_ATTEMPT: '2' },
     { GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_EVENT_NAME: 'push' },
     { GITHUB_JOB: 'security' }, { GITHUB_REF: 'refs/tags/main' },
     { GITHUB_REPOSITORY_ID: '0' }, { GITHUB_REPOSITORY_OWNER_ID: '0' },

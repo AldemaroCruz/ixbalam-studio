@@ -9,6 +9,8 @@ locals {
     "assertion.repository_owner_id == '${local.owner_id}'",
     "assertion.repository_id == '${local.repo_id}'",
     "assertion.repository == '${local.repo}'",
+    "assertion.actor_id == '25622607'",
+    "assertion.run_attempt == '1'",
     "assertion.ref_type == 'branch'",
     "assertion.ref == '${local.ref}'",
     "assertion.environment == 'production'",

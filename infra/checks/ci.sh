@@ -13,7 +13,7 @@ fi
 test "$(terraform version -json | jq -r .terraform_version)" = "$(cat .terraform-version)"
 printf 'Terraform %s · fmt -check -recursive\n' "$(cat .terraform-version)"
 terraform fmt -check -recursive
-for dir in modules/trust bootstrap hosting; do
+for dir in modules/trust bootstrap hosting admin; do
   printf '::group::Terraform %s\n' "$dir"
   terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly -no-color
   terraform -chdir="$dir" validate -no-color
