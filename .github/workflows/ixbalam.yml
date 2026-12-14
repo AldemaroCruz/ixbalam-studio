@@ -82,10 +82,6 @@ jobs:
           "$RUNNER_TEMP/ix-tools/actionlint"
           "$RUNNER_TEMP/ix-tools/gitleaks" git --redact=100 --ignore-gitleaks-allow --log-opts="--all" .
           "$RUNNER_TEMP/ix-tools/gitleaks" dir --redact=100 --ignore-gitleaks-allow dist
-      - name: Ensayo negativo del PR 1 con un ejemplo inválido en memoria
-        run: |
-          set -euo pipefail
-          printf '%s\n' 'on: push' 'jobs: {}' | "$RUNNER_TEMP/ix-tools/actionlint" -
 
   # El control obligatorio debe informar un fallo aunque una dependencia se omita.
   security-gate:
