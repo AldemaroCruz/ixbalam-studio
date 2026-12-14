@@ -39,10 +39,11 @@ resource "google_project_service" "web" {
 }
 
 resource "google_firebase_project" "web" {
-  provider        = google-beta
-  project         = var.project_id
-  deletion_policy = "PREVENT"
-  depends_on      = [google_project_service.web]
+  provider   = google-beta
+  project    = var.project_id
+  depends_on = [google_project_service.web]
+
+  # El esquema de google-beta 8.12.0 no admite deletion_policy en este recurso.
   lifecycle {
     prevent_destroy = true
   }
