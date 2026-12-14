@@ -82,6 +82,8 @@ jobs:
           "$RUNNER_TEMP/ix-tools/actionlint"
           "$RUNNER_TEMP/ix-tools/gitleaks" git --redact=100 --ignore-gitleaks-allow --log-opts="--all" .
           "$RUNNER_TEMP/ix-tools/gitleaks" dir --redact=100 --ignore-gitleaks-allow dist
+      - name: Validar infraestructura de Ixbalam sin acceso a Google
+        run: bash infra/checks/linux-ci.sh
 
   # El control obligatorio debe informar un fallo aunque una dependencia se omita.
   security-gate:

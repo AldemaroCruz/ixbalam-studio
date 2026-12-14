@@ -22,7 +22,7 @@ $env:PORT = '8081'
 node server.mjs
 ```
 
-En macOS o Linux podés ejecutar `PORT=8081 node server.mjs`. En un contenedor con un proxy HTTPS al frente se puede configurar `HOST=0.0.0.0` y asignar el puerto del entorno. El proceso de Node utiliza HTTP.
+En macOS o Linux podés ejecutar `PORT=8081 node server.mjs`. El servidor HTTP se usa para pruebas locales.
 
 ## Archivos principales
 
@@ -57,24 +57,11 @@ Para comparar el diseño, usá las páginas 3 y 4 del PDF a 1440 y 390 px, respe
 - El jaguar de obsidiana se inclina levemente con el puntero. Hacé clic, tocá la imagen o usá Enter o Espacio con el foco en ella para alternar con el dibujo lineal. Es una ilustración con perspectiva CSS. Los archivos vectoriales independientes son `jaguar.svg` y `jaguar-lineal.svg`.
 - Sin JavaScript quedan disponibles el contenido, los enlaces de navegación y el contacto. La preferencia de movimiento reducido desactiva la inclinación y las transiciones.
 
-## Publicación bajo un dominio propio
+## Publicación e infraestructura
 
-1. Usá solo `dist/` como raíz pública en un alojamiento estático o ejecutá el servidor de Node detrás de un proxy HTTPS. Excluí de la raíz pública el código del servidor, las pruebas y el material de referencia.
-2. Configurá la terminación HTTPS en el proveedor o proxy, con certificado, renovación y redirección de HTTP a HTTPS. Si el proveedor ignora `_headers`, trasladá sus reglas a la configuración de respuestas HTTP. Evitá políticas CSP duplicadas o incompatibles. La directiva [`frame-ancestors`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors) debe llegar por cabecera HTTP.
-3. Una vez garantizado el servicio continuo por HTTPS, verificá que el proveedor entregue `Strict-Transport-Security: max-age=31536000`. [HSTS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) se aplica durante un año al host que envía la cabecera, sin `includeSubDomains` ni `preload`. Los navegadores ignoran esa cabecera cuando llega por HTTP local.
-4. Confirmá en el navegador que el logo, las imágenes y las fuentes cargan, que el menú se cierra con Escape y que el correo y WhatsApp apuntan a los destinos esperados. El enlace de correo requiere una aplicación de correo configurada.
+Los PR y los pushes a main ejecutan las pruebas del sitio y la [validación de Terraform](infra/README.md) sin acceso a Google. La [guía de CI](GUIA-CICD.md) describe los controles de GitHub Actions y la publicación manual protegida en Firebase Hosting. La infraestructura requiere otro workflow con su propia identidad y aprobación del plan. Las publicaciones y reversiones se realizan exclusivamente en GitHub Actions.
 
-### Comprobación independiente del alojamiento
-
-Cuando el dominio sirva esta versión, consultá las respuestas públicas. En Windows usá `curl.exe` en lugar de `curl`.
-
-```sh
-curl --head https://ixbalam.studio/
-curl --head https://ixbalam.studio/assets/studio.css
-curl --head https://ixbalam.studio/pagina-inexistente
-```
-
-Esperá dos respuestas 200 y una 404. Compará las ocho cabeceras de `dist/_headers` con cada respuesta. Revisá que el proveedor conserve la CSP completa, incluido `frame-ancestors 'none'`, y respete los tipos de HTML y CSS. Las pruebas locales no certifican la configuración del alojamiento.
+Solo los recursos de `ci/public-files.txt` forman parte del contenido público. Las ocho cabeceras de `dist/_headers` se aplican como configuración. Tras publicar, el workflow comprueba por HTTPS las respuestas, la CSP, HSTS, los tipos MIME y el contenido. Las pruebas locales no certifican la configuración del alojamiento.
 
 ## Controles y límites
 
