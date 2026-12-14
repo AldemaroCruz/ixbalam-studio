@@ -17,8 +17,12 @@ const executable = process.env.CHROME_PATH || [
 // DevTools por tuberías del proceso hijo, sin puerto de depuración ni perfil personal.
 async function openBrowser(t) {
   const profile = mkdtempSync(join(tmpdir(), 'ixbalam-test-'));
+  // En Linux sin pantalla, Xvfb le da a Chrome un dispositivo de escritorio.
+  const display = process.env.IXBALAM_XVFB === '1'
+    ? ['--ozone-platform=x11', '--window-size=1520,1020']
+    : ['--headless'];
   const browser = spawn(executable, [
-    '--headless', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
+    ...display, '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-extensions', '--disable-sync',
     '--user-data-dir=' + profile
   ], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -59,6 +63,7 @@ async function openBrowser(t) {
 
   await once(browser, 'spawn');
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  await send('Target.activateTarget', { targetId });
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   await send('Page.enable');
   await send('Runtime.enable');
@@ -92,7 +97,7 @@ async function openBrowser(t) {
 }
 
 test('Página en Chromium', {
-  timeout: 30000,
+  timeout: 60000,
   skip: !executable && 'Configurá CHROME_PATH para ejecutar las pruebas de navegador.'
 }, async t => {
   const server = makeServer().listen(0, '127.0.0.1');
@@ -187,12 +192,19 @@ test('Página en Chromium', {
   await t.test('El puntero inclina el jaguar solo si se admite movimiento', async () => {
     await reduceMotion('no-preference');
     await navigate(origin + '/?puntero', 1440, 900);
+    assert.deepEqual(await evaluate(`({
+      hover: matchMedia('(hover: hover)').matches,
+      fine: matchMedia('(pointer: fine)').matches,
+      motion: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+      inside: !!document.elementFromPoint(1190, 302)?.closest('.jaguar')
+    })`), { hover: true, fine: true, motion: true, inside: true });
     const tilt = () => evaluate('document.querySelector(".jaguar").style.getPropertyValue("--yaw")');
     async function move(x, y) {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
       // Chromium puede agrupar los movimientos hasta el siguiente fotograma.
       await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     }
+    await move(20, 20);
     await move(1190, 302);
     assert.ok(Math.abs(parseFloat(await tilt())) > 0);
     for (const type of ['mousePressed', 'mouseReleased']) {

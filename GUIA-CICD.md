@@ -6,7 +6,7 @@ El repositorio autorizado es [AldemaroCruz/ixbalam-studio](https://github.com/Al
 
 ## 1. Integrar y probar ahora
 
-El kit está integrado en `.github/workflows/ixbalam.yml` y `ci/`. Usá Node.js 24 actualizado y los módulos nativos. El [README](README.md) explica cómo ejecutar las pruebas de navegador. En GitHub se exige Chrome y se usa un runner efímero por job.
+El kit está integrado en `.github/workflows/ixbalam.yml` y `ci/`. Usá Node.js 24 actualizado y los módulos nativos. El [README](README.md) explica cómo ejecutar las pruebas de navegador. GitHub usa un runner efímero por job. En Ubuntu se abre Chrome en la pantalla virtual Xvfb para probar el puntero de escritorio y el movimiento reducido.
 
 ```sh
 node --test

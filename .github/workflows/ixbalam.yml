@@ -38,13 +38,14 @@ jobs:
       - name: Pruebas del sitio y simulación local del despliegue
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          IXBALAM_XVFB: '1'
           EXPECTED: ${{ steps.identity.outputs.fingerprint }}
         run: |
           set -euo pipefail
           test -x "$CHROME_PATH"
           node --check dist/assets/studio.js
           node --check server.mjs
-          node --test
+          xvfb-run -a -s '-screen 0 1600x1100x24' node --test
           test -z "$(git status --porcelain --untracked-files=all -- dist ci)"
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
           test "$(node ci/site.mjs)" = "fingerprint=$EXPECTED"
