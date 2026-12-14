@@ -16,16 +16,21 @@ gitleaks git --redact=100 --ignore-gitleaks-allow --log-opts="--all" .
 gitleaks dir --redact=100 --ignore-gitleaks-allow dist
 ```
 
-El segundo comando imprime el SHA-256 de la configuración de Hosting y los nombres y hashes de los 24 archivos permitidos. El PR debe pasar los dos controles de la tabla. Podés seleccionarlos como obligatorios en las reglas de la rama.
+El segundo comando imprime el SHA-256 de la configuración de Hosting y los nombres y hashes de los 24 archivos permitidos. El PR debe pasar las dos validaciones y el control que reúne sus resultados.
 
 | Control | Bloquea el despliegue si falla |
 | --- | --- |
 | Validar el sitio | Pruebas de Node, cabeceras, CSP, enlaces, lista de archivos, simulación de publicación y comprobación posterior |
 | Secretos y seguridad del workflow | Gitleaks sobre la historia de Git y la carpeta pública, y actionlint sobre los workflows |
+| Security Gate | Exige `success` tanto en `site` como en `security`. Cualquier otro resultado bloquea el flujo. |
+
+`Security Gate` usa `always()` para evaluar los resultados incluso si falla o se omite una dependencia. No descarga código ni necesita permisos. En el registro imprime los dos resultados y termina con código 1 ante `failure`, `cancelled`, `skipped` o cualquier valor desconocido. Si se cancela toda la corrida, GitHub también puede cancelar el propio gate. El despliegue exige el éxito explícito de ambos controles, del gate y de la verificación del entorno. Solo el job de despliegue puede solicitar un token OIDC.
 
 El job de seguridad descarga [Gitleaks 8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) y [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) desde sus versiones oficiales. Comprueba los SHA-256 fijados en el workflow antes de extraer los binarios. Se descarga el historial completo y se censuran los hallazgos. Un fallo de instalación o ejecución detiene el proceso. Si se detecta un secreto real, revocalo o rotalo antes de corregir el historial. No copies el hallazgo en el PR.
 
-Revisá especialmente los cambios en `.github/workflows/`, `ci/`, `dist/_headers` y las pruebas. Protegé `main` contra cambios directos y exigí revisión de otra persona cuando tengas un colaborador. Los controles del repositorio complementan la aprobación del despliegue. Quien pueda modificar el workflow de producción en main también podría cambiar lo que ejecuta.
+Para proteger `main`, se recomienda un ruleset de rama activo sin excepciones de bypass. Exigí PR, el control obligatorio `Security Gate` con GitHub Actions como origen y la rama actualizada antes de integrar. Activá el bloqueo de force pushes y la restricción de eliminación. Estas medidas requieren configuración administrativa aparte. Un job en el workflow por sí solo no protege la rama.
+
+Revisá especialmente los cambios en `.github/workflows/`, `ci/`, `dist/_headers` y las pruebas. Cuando haya otra persona con permisos para revisar, exigí su aprobación para estos cambios. Quien pueda editar el workflow puede alterar las condiciones del gate. GitHub puede aceptar un control obligatorio omitido o neutral. Por eso el gate debe ejecutarse ante dependencias omitidas y conservar un nombre único.
 
 ### Alcance del kit
 
@@ -78,7 +83,7 @@ Cualquier alternativa requiere aprobación y revisión aparte. Sin entorno, el t
 
 **El canal live es público** en los subdominios de Firebase aunque no hayas conectado el dominio. El correo y WhatsApp de la página también serán públicos.
 
-Después de aprobar e integrar el PR en `main` y terminar la preparación, usá **Actions → Ixbalam Studio → Run workflow** y seleccioná `main`. Si dejás desmarcada la opción de publicar, se ejecutan únicamente los controles. Si la marcás, deben pasar ambos controles y la comprobación del entorno. El flujo compara el SHA remoto y la huella antes de pedir el token y vuelve a consultar la punta de `main` justo antes del release. Las publicaciones se serializan sin cancelar la que ya está en curso.
+Después de aprobar e integrar el PR en `main` y terminar la preparación, usá **Actions → Ixbalam Studio → Run workflow** y seleccioná `main`. Si dejás desmarcada la opción de publicar, se ejecutan únicamente los controles. Si la marcás, deben pasar ambas validaciones, `Security Gate` y la comprobación del entorno. El flujo compara el SHA remoto y la huella antes de pedir el token y vuelve a consultar la punta de `main` justo antes del release. Las publicaciones se serializan sin cancelar la que ya está en curso.
 
 Una versión solo llega a live tras finalizar la carga y recibir el estado FINALIZED. La prueba posterior consulta por HTTPS los 24 recursos de `https://ID_SITIO.web.app` y compara bytes, tipos MIME y las ocho cabeceras de seguridad sin enviar credenciales. Un fallo posterior marca la corrida en rojo, pero la versión ya podría estar pública.
 
