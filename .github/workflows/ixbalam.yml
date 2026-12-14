@@ -1,0 +1,167 @@
+name: Ixbalam Studio
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar en el canal público de Firebase Hosting
+        type: boolean
+        default: false
+        required: true
+
+permissions: {}
+
+jobs:
+  site:
+    name: Validar el sitio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    outputs:
+      fingerprint: ${{ steps.identity.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verificar el contenido público antes de ejecutar las pruebas
+        id: identity
+        run: node ci/site.mjs >> "$GITHUB_OUTPUT"
+      - name: Pruebas del sitio y simulación local del despliegue
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          EXPECTED: ${{ steps.identity.outputs.fingerprint }}
+        run: |
+          set -euo pipefail
+          test -x "$CHROME_PATH"
+          node --check dist/assets/studio.js
+          node --check server.mjs
+          node --test
+          test -z "$(git status --porcelain --untracked-files=all -- dist ci)"
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          test "$(node ci/site.mjs)" = "fingerprint=$EXPECTED"
+
+  security:
+    name: Secretos y seguridad del workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verificar los binarios oficiales para Linux x64 antes de extraerlos
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ix-tools"
+          cd "$RUNNER_TEMP/ix-tools"
+          curl --proto '=https' -fsSL --retry 3 -o gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl --proto '=https' -fsSL --retry 3 -o actionlint.tar.gz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz' | sha256sum -c -
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          tar -xzf actionlint.tar.gz actionlint
+      - name: Revisar workflows, historia y archivos a publicar
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/ix-tools/actionlint"
+          "$RUNNER_TEMP/ix-tools/gitleaks" git --redact=100 --ignore-gitleaks-allow --log-opts="--all" .
+          "$RUNNER_TEMP/ix-tools/gitleaks" dir --redact=100 --ignore-gitleaks-allow dist
+
+  # Antes de referenciar el entorno, exigir que ya exista con una única rama autorizada.
+  production-check:
+    name: Verificar restricciones de production
+    needs: [site, security]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publicar &&
+      github.ref == 'refs/heads/main' && github.ref_type == 'branch' &&
+      github.event.repository.default_branch == 'main' && !github.event.repository.fork &&
+      github.repository_id == '1496864160' && github.repository_owner_id == '25622607'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    steps:
+      - name: Confirmar que production solo admita la rama main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/environments/production"
+          gh api "$endpoint" | jq -e '.name == "production" and .deployment_branch_policy.custom_branch_policies == true'
+          gh api "$endpoint/deployment-branch-policies" | jq -e '
+            .total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+
+  deploy:
+    name: Publicar el commit verificado
+    needs: [site, security, production-check]
+    if: >-
+      success() && needs.production-check.result == 'success' &&
+      github.event_name == 'workflow_dispatch' && inputs.publicar &&
+      github.ref == 'refs/heads/main' && !github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: ixbalam-hosting-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: production
+    env:
+      SITE_ID: ${{ vars.FIREBASE_SITE_ID }}
+      EXPECTED: ${{ needs.site.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Confirmar origen, commit actual de main y huella de archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node ci/check-head.mjs
+          [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/ixbalam-gh/providers/ixbalam-live$ ]]
+          [[ "$SERVICE_ACCOUNT" =~ ^ixbalam-hosting@[a-z][a-z0-9-]+\.iam\.gserviceaccount\.com$ ]]
+          [[ "$SITE_ID" =~ ^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$ ]]
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          test "$(node ci/site.mjs)" = "fingerprint=$EXPECTED"
+      - name: Obtener acceso temporal de Hosting por OIDC
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          access_token_scopes: https://www.googleapis.com/auth/firebase.hosting
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Publicar únicamente la lista permitida
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOSTING_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node ci/publish.mjs
+      - name: Comprobar HTTPS, contenido y cabeceras de la versión publicada
+        run: node ci/smoke.mjs
