@@ -1,0 +1,334 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 1254 1254" width="1254" height="1254" role="img" aria-labelledby="ix-titulo ix-desc">
+  <title id="ix-titulo">Jaguar de Ixbalam Studio</title>
+  <desc id="ix-desc">Cabeza de jaguar en tres cuartos. Facetas de obsidiana, ojos ámbar, una espiral dorada y cuatro fragmentos flotantes. Fondo transparente.</desc>
+  <defs>
+    <linearGradient id="ix-basalto" x1="0" y1="0" x2=".82" y2="1">
+      <stop stop-color="#504f55"/><stop offset=".48" stop-color="#2a292f"/><stop offset="1" stop-color="#111115"/>
+    </linearGradient>
+    <linearGradient id="ix-luz" x1=".24" y1="0" x2=".65" y2="1">
+      <stop stop-color="#817e84"/><stop offset=".44" stop-color="#4b494f"/><stop offset="1" stop-color="#29282d"/>
+    </linearGradient>
+    <linearGradient id="ix-cara" x1="0" y1=".04" x2=".99" y2=".76">
+      <stop stop-color="#4d4a4f"/><stop offset=".32" stop-color="#38363c"/><stop offset="1" stop-color="#212127"/>
+    </linearGradient>
+    <linearGradient id="ix-negro" x1="0" y1="0" x2=".9" y2=".7">
+      <stop stop-color="#1c1b20"/><stop offset=".67" stop-color="#0c0c0f"/><stop offset="1" stop-color="#040405"/>
+    </linearGradient>
+    <linearGradient id="ix-tinta" x1="0" y1="1" x2=".86" y2="0">
+      <stop stop-color="#0d0d10"/><stop offset=".55" stop-color="#1f1e21"/><stop offset="1" stop-color="#343338"/>
+    </linearGradient>
+    <linearGradient id="ix-vidrio" x1="0" y1=".1" x2=".38" y2="1">
+      <stop stop-color="#0b0a0d"/><stop offset=".5" stop-color="#141316"/><stop offset=".7" stop-color="#27262e"/><stop offset=".86" stop-color="#575760"/><stop offset=".96" stop-color="#aeacb3"/><stop offset="1" stop-color="#c3c0bc"/>
+    </linearGradient>
+    <linearGradient id="ix-lateral" x1=".03" y1="0" x2=".92" y2=".2">
+      <stop stop-color="#dbd7d3"/><stop offset=".25" stop-color="#9c979d"/><stop offset=".67" stop-color="#535057"/><stop offset="1" stop-color="#222128"/>
+    </linearGradient>
+    <linearGradient id="ix-ribete" x1="0" y1=".55" x2="1" y2=".5">
+      <stop stop-color="#b89557"/><stop offset=".15" stop-color="#faedd5"/><stop offset=".5" stop-color="#847d78"/><stop offset="1" stop-color="#363336"/>
+    </linearGradient>
+    <linearGradient id="ix-acero" x1=".12" y1=".05" x2=".75" y2=".95">
+      <stop stop-color="#eeecea"/><stop offset=".2" stop-color="#aaa8b0"/><stop offset=".44" stop-color="#78757c"/><stop offset=".79" stop-color="#453f43"/><stop offset="1" stop-color="#17171b"/>
+    </linearGradient>
+    <linearGradient id="ix-oro" x1=".1" y1=".9" x2=".79" y2=".04">
+      <stop stop-color="#b76b05"/><stop offset=".23" stop-color="#eaa42a"/><stop offset=".56" stop-color="#cf850e"/><stop offset=".83" stop-color="#f7c465"/><stop offset="1" stop-color="#fff0b9"/>
+    </linearGradient>
+    <linearGradient id="ix-metal" x1=".14" y1=".08" x2=".88" y2="1">
+      <stop stop-color="#ffe5a0"/><stop offset=".23" stop-color="#d98c13"/><stop offset=".53" stop-color="#a15c02"/><stop offset=".87" stop-color="#e4a329"/><stop offset="1" stop-color="#ffd273"/>
+    </linearGradient>
+    <linearGradient id="ix-ambar" x1="0" y1="0" x2=".96" y2=".9">
+      <stop stop-color="#6d3a02"/><stop offset=".54" stop-color="#b5740c"/><stop offset=".9" stop-color="#efb948"/><stop offset="1" stop-color="#ffda76"/>
+    </linearGradient>
+    <linearGradient id="ix-filo" x1="0" y1="1" x2=".9" y2=".06">
+      <stop stop-color="#a96511"/><stop offset=".18" stop-color="#edaa33"/><stop offset=".39" stop-color="#fff8db"/><stop offset=".58" stop-color="#ffda82"/><stop offset=".77" stop-color="#ae5d02"/><stop offset="1" stop-color="#f6c552"/>
+    </linearGradient>
+    <linearGradient id="ix-puente" x1="0" y1=".66" x2=".98" y2=".48">
+      <stop stop-color="#79757c"/><stop offset=".32" stop-color="#434249"/><stop offset=".58" stop-color="#302f35"/><stop offset="1" stop-color="#202126"/>
+    </linearGradient>
+    <radialGradient id="ix-nariz" cx=".34" cy="0" r=".78">
+      <stop stop-color="#564d46"/><stop offset=".34" stop-color="#2a2524"/><stop offset=".78" stop-color="#131114"/><stop offset="1" stop-color="#050506"/>
+    </radialGradient>
+    <radialGradient id="ix-iris" cx=".52" cy=".95" r=".88">
+      <stop stop-color="#fff2b4"/><stop offset=".28" stop-color="#ffc03a"/><stop offset=".55" stop-color="#bd6b04"/><stop offset=".83" stop-color="#5c2d00"/><stop offset="1" stop-color="#1c0d00"/>
+    </radialGradient>
+    <radialGradient id="ix-sombra">
+      <stop stop-color="#141314" stop-opacity=".41"/><stop offset=".36" stop-color="#191719" stop-opacity=".26"/><stop offset=".67" stop-color="#201c19" stop-opacity=".1"/><stop offset="1" stop-color="#1c1a1a" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="ix-clip-izq"><path d="M185 458 Q214 457 239 480 L240 514 Q217 525 199 508 Q182 494 185 458Z"/></clipPath>
+    <clipPath id="ix-clip-der"><path d="M499 440 Q540 416 598 417 Q598 468 567 484 Q534 500 511 479 Q499 466 499 440Z"/></clipPath>
+  </defs>
+  <g inkscape:groupmode="layer" inkscape:label="Sombra" id="ix-base">
+    <ellipse id="ix-piso" cx="615" cy="1157" rx="507" ry="76" fill="url(#ix-sombra)"/>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="Cabeza" id="ix-cabeza" stroke-linejoin="round">
+    <path id="ix-silueta" fill="#100f13" d="M180 362 L158 324 Q131 256 146 176 Q160 139 189 126 Q234 132 360 195 L426 173 Q584 115 705 128 L733 132 Q846 46 897 38 Q943 31 991 87 Q1015 120 1018 163 L1012 250 L990 284 L1045 357 L1016 461 L1070 512 L1026 591 L986 616 L975 647 L998 635 L966 744 L773 917 L692 923 L565 965 L449 1053 L404 1063 L305 1073 L242 1031 L201 951 L214 899 Q199 911 188 901 L167 875 L141 820 L125 741 L147 674 L143 633 L129 588 L132 539 L149 477 L131 438Z"/>
+    <g id="ix-oreja-izquierda">
+      <path fill="url(#ix-basalto)" d="M185 131 L190 126 Q240 134 360 195 L277 261 L214 197Z"/>
+      <path fill="#151417" d="M215 197 L189 135 L272 258 L244 290Z"/>
+      <path fill="url(#ix-negro)" d="M181 358 L159 327 Q132 262 146 177 Q163 144 182 142 L226 311Z"/>
+      <path fill="url(#ix-tinta)" d="M140 246 L174 230 L199 311 L164 323Z"/>
+      <path fill="#383537" d="M184 143 L197 161 L226 307 L199 222Z"/>
+      <path fill="#514d51" d="M161 325 L194 346 L180 363Z"/>
+      <path fill="url(#ix-filo)" d="M145 181 Q161 137 188 134 L217 193 L274 258 L267 257 L211 196 L186 142 Q168 140 145 181Z"/>
+      <path fill="#ccc8c5" d="M157 155 Q177 127 190 126 L186 140 Q177 135 157 155Z"/>
+      <path fill="#ad7938" d="M157 321 L195 347 L189 346Z"/>
+    </g>
+    <g id="ix-corona">
+      <path fill="url(#ix-lateral)" d="M131 438 L180 361 L273 258 L339 205 L426 173 L370 247 L276 295 L204 367 L160 447Z"/>
+      <path fill="url(#ix-luz)" d="M275 294 L339 205 L422 174 L372 238 L324 367Z"/>
+      <path fill="url(#ix-basalto)" d="M322 368 L373 232 L426 173 L532 142 L572 130 L456 225Z"/>
+      <path fill="#29282d" d="M424 176 L512 151 L572 130 L518 166 L454 224 L372 292Z"/>
+      <path fill="url(#ix-vidrio)" d="M456 223 L513 164 L563 150 L577 128 Q673 115 735 133 L660 199Z"/>
+      <path fill="#131215" d="M456 224 L513 164 L562 150 L583 131 L659 138 L580 171 L545 202Z"/>
+      <path fill="#302d30" d="M650 138 L733 133 L687 173 L578 189Z"/>
+      <path fill="url(#ix-acero)" d="M544 202 L576 173 L618 162 L669 136 L619 167 L579 180 L560 198Z"/>
+      <path fill="#bcb9b8" d="M606 180 L659 170 L592 186 L562 197Z"/>
+      <path fill="#777477" d="M600 128 L695 128 L657 138Z"/>
+      <path fill="url(#ix-cara)" d="M203 366 L275 294 L324 367 L246 492 L196 426Z"/>
+      <path fill="url(#ix-acero)" d="M131 438 L184 357 L275 259 L204 368 L157 448Z"/>
+      <path fill="#fbf9fa" d="M133 438 L212 326 L160 413 L157 443Z"/>
+      <path fill="url(#ix-luz)" d="M165 447 L203 366 L197 427Z"/>
+      <path fill="#242428" d="M197 427 L203 366 L245 433Z"/>
+      <path fill="url(#ix-negro)" d="M245 433 L275 294 L323 367 L246 493Z"/>
+      <path fill="url(#ix-acero)" d="M199 373 L273 258 L339 205 L276 296Z"/>
+      <path fill="#f3eff1" d="M203 366 L237 309 L271 264 L229 330Z"/>
+      <path fill="#a29ea8" d="M275 294 L313 244 L400 191 L366 222Z"/>
+      <path fill="url(#ix-luz)" d="M242 520 L324 364 L414 359 L308 499Z"/>
+      <path fill="url(#ix-tinta)" d="M307 499 L411 360 L408 442 L400 484Z"/>
+      <path fill="url(#ix-cara)" d="M408 364 L456 223 L684 174 L660 201Z"/>
+      <path fill="url(#ix-luz)" d="M457 223 L614 193 L520 238 L410 362Z"/>
+      <path fill="url(#ix-negro)" d="M408 364 L569 260 L516 387 L404 445Z"/>
+      <path fill="url(#ix-basalto)" d="M404 438 L439 373 L569 259 L518 388Z"/>
+      <path fill="url(#ix-vidrio)" d="M516 390 L566 260 L646 208 L676 319 L594 345Z"/>
+      <path fill="#141318" d="M526 379 L570 266 L593 302 L560 331Z"/>
+      <path fill="url(#ix-vidrio)" d="M555 359 L581 310 L652 277 L672 317 L615 335Z"/>
+      <path fill="url(#ix-negro)" d="M642 212 L666 198 L733 296 L662 312Z"/>
+      <path fill="#38363d" d="M651 250 L668 289 L709 303 L675 291Z"/>
+      <path fill="#fff1cd" d="M455 223 L524 206 L678 174 L669 178 L483 219Z"/>
+      <path fill="url(#ix-filo)" d="M403 366 L661 198 L656 205 L412 363 L309 499 L304 501Z"/>
+      <path fill="#fff7e5" d="M564 263 L613 230 L572 262 L577 288Z"/>
+    </g>
+    <g id="ix-oreja-derecha">
+      <path fill="url(#ix-lateral)" d="M662 200 L733 132 Q843 48 895 38 Q926 33 953 52 L886 55 L782 160Z"/>
+      <path fill="#d1cbcc" d="M664 199 L738 128 L775 103 L702 179Z"/>
+      <path fill="#c1bcb8" d="M734 170 L834 75 L882 44 L777 161Z"/>
+      <path fill="url(#ix-negro)" d="M662 199 L777 161 L877 60 Q921 20 976 73 Q1018 125 1017 164 L1012 251 L952 330 L959 380 L785 277Z"/>
+      <path fill="url(#ix-tinta)" d="M662 199 L780 160 L735 248Z"/>
+      <path fill="#161517" d="M735 249 L780 159 L817 126 L885 140 L783 278Z"/>
+      <path fill="#080809" d="M817 127 L890 51 L885 140Z"/>
+      <path fill="#050505" d="M782 278 L887 138 L894 50 L945 52 L978 86 L922 168 L899 229 L866 282 L830 259Z"/>
+      <path fill="url(#ix-vidrio)" d="M919 169 L991 121 L997 160 L965 216 L923 200Z"/>
+      <path fill="#17171b" d="M923 176 L991 132 L959 178 L933 199Z"/>
+      <path fill="url(#ix-vidrio)" d="M904 228 L931 199 L967 214 L963 230 L935 257 L904 254Z"/>
+      <path fill="#a9a6ac" d="M907 253 L950 231 L936 248 L957 236 L937 254Z"/>
+      <path fill="#242225" d="M992 125 L1018 163 L1011 250 L948 335 L978 249Z"/>
+      <path fill="#4d4847" d="M984 250 L1015 181 L1008 249 L953 324Z"/>
+      <path fill="url(#ix-tinta)" d="M950 321 L990 284 L1045 357 L969 412 L956 376Z"/>
+      <path fill="url(#ix-negro)" d="M970 409 L1045 357 L1016 461Z"/>
+      <path fill="url(#ix-cara)" d="M642 212 L663 199 L785 277 L924 370 L732 296Z"/>
+      <path fill="#1a191c" d="M780 276 L839 260 L924 370Z"/>
+      <path fill="url(#ix-filo)" d="M733 250 L778 158 L817 124 L886 48 Q926 25 972 69 Q921 31 888 54 L819 129 L782 162Z"/>
+      <path fill="url(#ix-ribete)" d="M948 327 L982 248 L955 320 L985 288 L950 337Z"/>
+      <path fill="#ce8626" d="M1015 461 L1041 360 L1023 386 L1045 356Z"/>
+    </g>
+    <g id="ix-mandibula">
+      <path fill="url(#ix-cara)" d="M955 378 L1070 512 L1026 591 L987 615 L964 744 L773 917 L686 923 L570 964 L445 1054 L306 1073 L242 1031 L201 951 L221 861 L264 808 L398 600 L749 374Z"/>
+      <path fill="url(#ix-tinta)" d="M773 916 L873 775 L965 741Z"/>
+      <path fill="url(#ix-negro)" d="M747 840 L880 754 L773 917Z"/>
+      <path fill="#353234" d="M794 833 L865 788 L775 913Z"/>
+      <path fill="#211f22" d="M489 910 L571 735 L618 796 L569 908 L512 961Z"/>
+      <path fill="url(#ix-negro)" d="M566 909 L619 795 L764 640 L876 775 L747 839Z"/>
+      <path fill="url(#ix-vidrio)" d="M679 738 L768 634 Q854 648 866 679 L831 755 L766 810 L741 789Z"/>
+      <path fill="url(#ix-negro)" d="M709 743 L770 637 L829 660 L799 760 L767 805Z"/>
+      <path fill="url(#ix-vidrio)" d="M665 783 L678 735 L742 790 L766 805 L743 841 L696 839Z"/>
+      <path fill="#0b0a0c" d="M700 713 L757 650 Q721 723 760 804 Q724 782 700 713Z"/>
+      <path fill="#222126" d="M706 755 L742 784 L765 807 Q751 802 706 755Z"/>
+      <path fill="#5d5962" d="M793 713 L780 765 L764 803 L774 777Z"/>
+      <path fill="#aaa7b1" d="M795 764 L828 741 L798 766 L770 799Z"/>
+      <path fill="url(#ix-tinta)" d="M747 840 L766 809 L834 753 L872 776Z"/>
+      <path fill="url(#ix-cara)" d="M834 754 L864 677 L938 654 L875 778Z"/>
+      <path fill="url(#ix-vidrio)" d="M770 636 L902 520 L919 648 L863 677 L799 637Z"/>
+      <path fill="url(#ix-vidrio)" d="M795 637 L900 558 L900 612 L853 612Z"/>
+      <path fill="#0e0d11" d="M803 639 L838 620 Q875 597 901 615 L879 658 L891 621 Q838 624 803 639Z"/>
+      <path fill="#8d8b95" d="M848 611 L902 587 L856 607 L893 598 L898 610Z"/>
+      <path fill="url(#ix-basalto)" d="M898 528 L970 466 L956 636 L939 655 L920 648 L901 610Z"/>
+      <path fill="#0b0b0d" d="M969 469 L1029 524 L955 627Z"/>
+      <path fill="url(#ix-tinta)" d="M970 469 L991 445 L1069 512 L1029 524Z"/>
+      <path fill="#6b666a" d="M982 452 L1018 467 L1066 512 L1043 498Z"/>
+      <path fill="#141316" d="M1030 523 L1070 512 L1026 591 L982 619 L953 632Z"/>
+      <path fill="url(#ix-acero)" d="M1030 523 L1070 512 L1028 526 L1022 567 L1057 537 L1026 588 L953 632 L1021 563Z"/>
+      <path fill="url(#ix-negro)" d="M939 654 L954 624 L983 618 L970 658 L873 777Z"/>
+      <path fill="url(#ix-negro)" d="M567 908 L748 838 L773 917 L612 920Z"/>
+      <path fill="#2e2b2b" d="M453 1040 L513 958 L569 906 L614 920Z"/>
+      <path fill="#201f21" d="M612 919 L692 923 L565 965 L452 1043Z"/>
+      <path fill="#0c0a0d" d="M625 916 L757 905 L569 958Z"/>
+      <path fill="url(#ix-filo)" d="M566 909 L704 847 L750 836 L620 888Z"/>
+      <path fill="url(#ix-ambar)" d="M773 917 L869 779 L810 869Z"/>
+      <path fill="#5a5758" d="M834 753 L862 677 L859 674 L882 657 L913 649 L894 658 L865 678Z"/>
+      <path fill="url(#ix-filo)" d="M746 838 L764 807 L790 786 L766 810Z"/>
+    </g>
+    <g id="ix-mejilla">
+      <path fill="url(#ix-basalto)" d="M731 294 L924 370 L958 375 L992 441 L909 523 L771 633 L619 799 L560 711 L449 546 L466 418Z"/>
+      <path fill="url(#ix-tinta)" d="M731 294 L924 370 L969 411 L921 463 L780 495Z"/>
+      <path fill="url(#ix-negro)" d="M775 497 L744 645 L618 659 L559 715 L505 620 L538 568Z"/>
+      <path fill="#1b1a1e" d="M622 657 L744 645 L767 632 L618 799 L562 711Z"/>
+      <path fill="#1e1d21" d="M777 497 L877 436 L971 411 L991 443 L905 527 L765 635 L744 644Z"/>
+      <path fill="url(#ix-basalto)" d="M618 799 L568 734 L514 660 L407 560 L467 554Z"/>
+      <path fill="url(#ix-luz)" d="M466 554 L535 568 L506 625Z"/>
+      <path fill="url(#ix-cara)" d="M465 556 L498 510 L609 483 L689 385 L746 379 L776 498 L681 518 L536 570Z"/>
+      <path fill="url(#ix-luz)" d="M467 556 L554 525 L652 462 L690 386 L744 381 L661 494 L534 569Z"/>
+      <path fill="url(#ix-tinta)" d="M400 483 L518 385 L671 312 L733 296 L746 380 L679 385 L569 515 L497 514 L468 554 L406 559Z"/>
+      <path fill="url(#ix-basalto)" d="M519 388 L582 348 L663 312 L732 296 L682 367 L609 392Z"/>
+      <path fill="url(#ix-cara)" d="M450 480 L503 493 Q584 521 689 385 Q632 521 498 511 L466 556Z"/>
+      <path fill="#343338" d="M405 481 L470 461 L407 560Z"/>
+      <path fill="url(#ix-negro)" d="M406 560 L468 460 L517 390 L586 399 L680 367 L743 380 L689 389 Q661 411 645 435 Q588 515 498 505 L458 550Z"/>
+      <path fill="#030304" d="M449 548 Q471 418 580 407 L670 397 Q634 403 604 450 Q569 499 498 496 Q469 503 449 548Z"/>
+      <path fill="url(#ix-vidrio)" d="M479 520 L498 504 Q597 494 629 421 L648 410 Q604 502 500 508Z"/>
+      <path fill="#0b0a0e" d="M400 482 L406 437 L522 385 L466 467 L418 484Z"/>
+      <path fill="url(#ix-tinta)" d="M401 476 L421 434 L520 386 L468 436Z"/>
+      <path fill="#615d60" d="M464 560 L531 567 L681 518 L535 570Z"/>
+      <path fill="url(#ix-filo)" d="M558 716 L774 494 L873 435 L877 436 L780 499 L691 593Z"/>
+      <path fill="url(#ix-filo)" d="M966 410 L994 441 L908 526 L970 461 L989 441Z"/>
+      <path fill="url(#ix-negro)" d="M784 341 L872 358 L880 440 L794 425 L783 410Z"/>
+      <path fill="#19171a" d="M789 404 L788 347 L870 360 L876 436 L798 419Z"/>
+    </g>
+    <g id="ix-perfil">
+      <path fill="url(#ix-basalto)" d="M149 479 L236 511 L151 672 L129 584 L132 538Z"/>
+      <path fill="#171619" d="M129 585 L134 548 L164 591 L170 628 L151 672Z"/>
+      <path fill="url(#ix-luz)" d="M132 543 L149 476 L166 503 L148 564Z"/>
+      <path fill="url(#ix-cara)" d="M166 598 L151 568 L169 503 L239 526 L173 629Z"/>
+      <path fill="url(#ix-negro)" d="M131 438 L198 427 L245 432 L253 496 L225 551 L177 545 L154 494Z"/>
+      <path fill="#060608" d="M148 467 Q190 437 240 473 L244 520 Q189 551 169 508Z"/>
+      <path fill="url(#ix-acero)" d="M131 439 L205 456 L165 455 L149 470Z"/>
+      <path fill="#47444a" d="M179 459 Q179 540 241 514 Q189 549 175 496Z"/>
+      <path fill="#232126" d="M161 471 Q164 524 186 529 L232 533 L226 545 L187 543Z"/>
+      <path fill="url(#ix-tinta)" d="M199 429 L243 432 L246 497 L230 466Z"/>
+      <path fill="url(#ix-ribete)" d="M144 632 L151 660 L166 635 L146 674Z"/>
+    </g>
+    <g id="ix-ojos">
+      <g clip-path="url(#ix-clip-izq)"><g id="ix-ojo-izquierdo">
+        <path fill="url(#ix-iris)" d="M176 445 L251 446 L255 529 L181 528Z"/>
+        <path fill="#ffe8a6" d="M190 463 Q189 513 231 517 Q187 520 190 463Z"/>
+        <path fill="#f5a922" d="M195 488 L204 498 L201 480 L212 498 L209 489 L224 507 L224 515 L212 503 L213 509Z"/>
+        <path fill="#fff3b2" d="M199 494 L209 507 L201 491 L219 513 L217 514Z"/>
+        <path fill="#351a07" d="M230 504 L227 518 L227 500 L232 494 L231 509 L237 501 L233 517Z"/>
+        <path fill="#080505" d="M213 461 Q208 483 223 495 Q234 480 231 464Z"/>
+        <path fill="#fffbe9" d="M211 469 L218 470 L217 474 L213 473Z"/>
+      </g></g>
+      <g clip-path="url(#ix-clip-der)"><g id="ix-ojo-derecho">
+        <path fill="url(#ix-iris)" d="M482 405 L612 405 L609 506 L482 506Z"/>
+        <path fill="#f7ad26" d="M500 454 L516 467 L510 460 L534 475 L531 467 L543 473 L548 490 L534 475 L536 484 L518 468 L522 477Z"/>
+        <path fill="#fed477" d="M507 456 L526 470 L518 460 L535 477 L525 472 L526 478Z"/>
+        <path fill="#ffe086" d="M547 487 L545 465 L552 482 L551 458 L563 480 L558 466 L566 476 L562 460 L581 466 L570 466 L576 471 L564 468 L571 478 L553 487Z"/>
+        <path fill="#7e4404" d="M551 461 L562 470 L572 484 L568 482Z M561 456 L582 462 L574 465Z M539 463 L545 485 L538 473Z M532 459 L521 458 L537 469Z"/>
+        <path fill="#f1ad45" d="M562 450 L594 441 L582 449 L594 448 L575 456 L580 453 L566 455 L578 450Z"/>
+        <path fill="#ffeda5" d="M507 466 Q546 514 585 457 Q563 499 525 486Z"/>
+        <path fill="#090504" d="M534 424 Q528 448 546 463 Q559 448 553 420Z"/>
+        <path fill="#fffbe4" d="M552 429 L567 427 L559 435Z M580 425 L586 427 L587 437 L582 438Z M531 438 L537 435 L535 439Z"/>
+      </g></g>
+      <path d="M498 441 Q545 415 599 417 M182 459 Q218 458 242 482" fill="none" stroke="#190f0a" stroke-width="3"/>
+      <path fill="url(#ix-ribete)" d="M496 508 Q588 495 630 431 Q592 497 496 508Z M182 510 Q202 533 233 521 Q199 536 182 510Z"/>
+    </g>
+    <g id="ix-hocico">
+      <path fill="url(#ix-puente)" d="M147 678 L177 614 L243 519 L309 499 L404 480 L408 558 L394 635 L343 679 L306 663 L202 678Z"/>
+      <path fill="url(#ix-lateral)" d="M145 676 L165 625 L241 518 L308 499 L207 675Z"/>
+      <path fill="#dfd8d3" d="M145 677 L169 621 L223 543 L187 614Z"/>
+      <path fill="#a09ca3" d="M177 626 L251 518 L304 503 L247 547Z"/>
+      <path fill="url(#ix-basalto)" d="M207 675 L306 500 L402 480 L298 659Z"/>
+      <path fill="url(#ix-cara)" d="M306 500 L404 478 L407 560 L297 660Z"/>
+      <path fill="#201f25" d="M395 633 L341 678 L298 660 L397 520 L407 560Z"/>
+      <path fill="url(#ix-luz)" d="M406 558 L429 648 L394 634Z"/>
+      <path fill="#47444a" d="M407 558 L474 652 L567 733 L430 647Z"/>
+      <path fill="url(#ix-cara)" d="M407 559 L496 638 L570 734 L490 684 L428 649Z"/>
+      <path fill="url(#ix-negro)" d="M146 674 L209 667 L295 658 L342 675 L395 632 L410 665 L489 910 L365 904 L244 865 L205 900 L161 841 L125 740Z"/>
+      <path fill="url(#ix-acero)" d="M125 741 L147 674 L161 703 L167 757 L174 800Z"/>
+      <path fill="url(#ix-basalto)" d="M125 740 L166 755 L204 722 L248 798 L257 835 L187 883 L164 852Z"/>
+      <path fill="url(#ix-acero)" d="M125 741 L167 826 L176 864 L193 904 L166 876 L141 821Z"/>
+      <path fill="url(#ix-tinta)" d="M165 821 L247 795 L255 835 L191 896Z"/>
+      <path fill="#161519" d="M146 692 Q166 682 204 716 L227 757 L247 801 L211 782 L168 748Z"/>
+      <path fill="url(#ix-luz)" d="M164 711 Q188 710 207 754 L229 790 L167 753Z"/>
+      <path fill="url(#ix-basalto)" d="M247 795 L300 739 L361 695 L396 634 L430 647 L387 726 L311 757Z"/>
+      <path fill="url(#ix-luz)" d="M247 796 L279 747 Q367 718 395 632 L428 650 L491 683 L329 747Z"/>
+      <path fill="url(#ix-cara)" d="M247 797 L331 751 L492 681 L569 733 L383 819 L470 899 L322 865 L253 833Z"/>
+      <path fill="url(#ix-tinta)" d="M311 800 L493 681 L569 735 L383 820Z"/>
+      <path fill="#1c1b1e" d="M309 798 L380 820 L471 899 L388 881Z"/>
+      <path fill="url(#ix-vidrio)" d="M383 819 L457 779 L570 734 L473 899 L449 866Z"/>
+      <path fill="#0e0e10" d="M386 820 L458 782 L562 739 L472 891 L466 872 L452 850Z"/>
+      <path fill="url(#ix-tinta)" d="M402 825 L506 776 L540 767 L472 885 L464 858 L448 839Z"/>
+      <path fill="#151417" d="M386 819 L440 795 L527 768 L448 838 L420 831Z"/>
+      <path fill="#09090c" d="M568 734 L495 910 L470 900Z"/>
+      <path fill="url(#ix-filo)" d="M381 819 L454 776 L568 733 L550 742 L457 780 L388 819 L405 825Z"/>
+      <path fill="#070708" d="M194 903 Q192 877 253 834 L333 869 L473 897 L508 951 L286 880 Q233 847 211 900Z"/>
+      <path fill="url(#ix-basalto)" d="M213 892 L246 859 L268 862 L419 921 L512 960 L453 1042 L303 1072 L242 1031 L201 951Z"/>
+      <path fill="url(#ix-luz)" d="M201 949 L216 889 L254 864 L263 860 L239 954 L217 966Z"/>
+      <path fill="url(#ix-lateral)" d="M201 949 L221 963 L243 1032Z"/>
+      <path fill="#141315" d="M220 964 L241 955 L302 1072 L245 1031Z"/>
+      <path fill="url(#ix-cara)" d="M241 955 L264 862 L332 923 L336 998Z"/>
+      <path fill="url(#ix-negro)" d="M242 955 L335 995 L343 1029 L304 1072Z"/>
+      <path fill="#242325" d="M306 1072 L342 1030 L416 1011 L452 1041Z"/>
+      <path fill="#343133" d="M306 1072 L452 1041 L444 1051 L407 1062Z"/>
+      <path fill="#252428" d="M262 861 L410 913 L421 1016Z"/>
+      <path fill="url(#ix-tinta)" d="M408 914 L510 962 L452 1042 L417 1010Z"/>
+      <path fill="url(#ix-ribete)" d="M220 964 L238 953 L261 866 L242 956Z M252 858 L294 870 L361 897 L282 869Z M449 1047 L514 959 L561 911 L515 962Z"/>
+      <path fill="url(#ix-nariz)" d="M148 677 Q153 663 191 671 Q216 676 260 664 Q293 654 312 665 L345 675 L395 633 Q395 701 295 732 Q272 747 246 799 L215 763 Q196 716 161 710 Q148 707 148 677Z"/>
+      <path fill="#030304" d="M246 799 Q250 760 252 729 Q255 684 316 701 Q349 707 394 635 Q396 685 331 716 Q280 722 274 771Z"/>
+      <path fill="#080607" d="M156 704 Q183 696 202 732 Q210 766 246 797 Q211 775 203 749 Q184 710 163 711Z"/>
+      <path fill="url(#ix-ribete)" d="M145 688 Q141 660 188 670 L212 674 L163 671 Q147 674 162 711 Q145 707 145 688Z"/>
+      <path fill="#736966" d="M155 674 L174 672 L204 678 L263 665 L293 662 L257 670 L214 680Z"/>
+      <path fill="#39312c" d="M197 678 L221 682 L278 670 L294 683 L258 680 L226 695Z"/>
+      <path fill="#a5a09b" d="M216 676 L274 662 L291 663 L267 666Z M154 705 Q185 700 204 741 Q185 708 154 705Z"/>
+      <path fill="#534b46" d="M211 710 L225 731 L244 788 L225 742Z"/>
+      <path fill="#544c4c" d="M272 766 L281 732 L278 750 L301 734Z"/>
+    </g>
+    <g id="ix-incrustaciones">
+      <path fill="#593205" d="M319 370 L454 222 L463 219 L410 364Z M612 661 L779 492 L746 648Z M331 920 L417 1011 L339 1032Z"/>
+      <path fill="url(#ix-oro)" d="M323 365 L455 222 L407 362Z"/>
+      <path fill="#f5b944" d="M324 364 L405 360 L451 234 L407 362Z"/>
+      <path fill="#fff2c5" d="M322 366 L457 220 L452 229 L407 363 L448 235Z"/>
+      <path fill="url(#ix-oro)" d="M616 658 L775 498 L743 644Z"/>
+      <path fill="#f0ac34" d="M618 657 L742 642 L770 516 L746 635 L743 645Z"/>
+      <path fill="#fff4c6" d="M616 658 L776 495 L766 539 L772 503Z"/>
+      <path fill="url(#ix-metal)" d="M332 924 L416 1011 L341 1030Z"/>
+      <path fill="#ffda7e" d="M340 1030 L331 922 L417 1011 L341 1030 L411 1011 L334 928Z"/>
+      <path fill="url(#ix-metal)" d="M872 777 L971 640 L998 634 L965 742Z"/>
+      <path fill="url(#ix-oro)" d="M872 777 L998 634 L980 678Z"/>
+      <path fill="#ffe3a2" d="M872 777 L995 637 L895 755 L965 742 L875 774Z"/>
+      <path id="ix-espiral" fill="url(#ix-oro)" d="M787 346 L871 360 L876 435 L865 434 L859 370 L800 360 L802 395 L834 401 L834 391 L817 388 L817 377 L844 381 L845 413 L791 405Z"/>
+      <path fill="#965603" d="M787 346 L871 360 L860 370 L800 359Z M791 405 L802 395 L834 401 L844 412Z"/>
+      <path fill="#ffda79" d="M787 346 L792 404 L841 411 L790 405Z M818 377 L844 381 L845 411 L842 383Z M868 360 L872 360 L877 435 L874 434Z"/>
+    </g>
+    <g id="ix-brillos" stroke-linecap="round" fill="none">
+      <path stroke="#eee5d8" stroke-width="1.8" opacity=".8" d="M131 438 L203 365 L198 423 M518 388 L566 267 M417 175 L373 234 M575 129 L640 125 L707 129 M306 500 L251 519 M406 559 L462 471 M406 559 L395 632 M480 509 L495 499 M468 555 L498 511 M833 611 L861 601 L892 586 M189 460 Q183 490 202 507"/>
+      <path stroke="#a49da1" stroke-width="1.6" opacity=".85" d="M780 159 L690 190 M644 213 L731 295 L919 369 M455 223 L512 163 M276 296 L320 364 M338 206 L392 185 M508 621 L535 569 L592 546 M407 560 L511 661 L619 798 M970 468 L1030 523 L1068 513 M900 564 L902 609 L920 648 L940 655 M859 677 L878 656 M162 753 L179 765 M244 1031 L302 1071 M126 743 L142 820 M331 750 L427 713"/>
+      <path stroke="#b47b27" stroke-width="1.4" d="M687 849 L697 837 L714 845 M873 775 L946 649 M455 1040 L417 1011 M743 646 L765 636 L798 640 M1041 520 L1010 517 L985 509 M564 735 L551 715 M903 251 L934 258 L939 278 M874 438 L775 499 M657 275 L665 302 L684 312 M276 260 L267 258"/>
+      <path stroke="#ffefce" stroke-width="3" d="M453 225 L422 258 M465 218 L486 214 M777 496 L790 488 M936 704 L982 652 M399 357 L335 364 M659 201 L630 219 M888 51 L875 62 M342 935 L368 962 M490 765 L510 758 M658 653 L702 649"/>
+    </g>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="Fragmentos" id="ix-fragmentos">
+    <g id="ix-fragmento-1">
+      <path fill="url(#ix-tinta)" d="M1058 425 L1111 324 L1168 289 L1155 358 L1119 391Z"/>
+      <path fill="url(#ix-acero)" d="M1082 376 L1111 324 L1168 289 L1134 335 L1118 339Z"/>
+      <path fill="#100f11" d="M1058 425 L1119 337 L1134 334 L1155 358 L1122 370Z"/>
+      <path fill="#413c3d" d="M1058 426 L1121 370 L1119 390Z"/>
+      <path fill="#e6e3e3" d="M1096 356 L1167 289 L1129 331 L1117 336 L1133 318Z"/>
+    </g>
+    <g id="ix-fragmento-2">
+      <path fill="url(#ix-metal)" d="M1090 540 L1116 448 L1187 419 L1151 490Z"/>
+      <path fill="url(#ix-oro)" d="M1116 448 L1187 419 L1125 480Z"/>
+      <path fill="#754207" d="M1090 540 L1116 448 L1125 480Z"/>
+      <path fill="#ffebac" d="M1115 449 L1125 478 L1187 419 L1125 482Z"/>
+      <path fill="#c78111" d="M1090 540 L1125 481 L1151 490Z"/>
+    </g>
+    <g id="ix-fragmento-3">
+      <path fill="url(#ix-basalto)" d="M1107 592 L1131 565 L1171 557 L1150 591 L1126 611Z"/>
+      <path fill="url(#ix-acero)" d="M1107 592 L1131 565 L1171 557 L1135 585Z"/>
+      <path fill="#100f11" d="M1107 592 L1135 585 L1126 611Z"/>
+      <path fill="#d8d1cc" d="M1131 565 L1137 582 L1168 559 L1135 586Z"/>
+    </g>
+    <g id="ix-fragmento-4">
+      <path fill="url(#ix-ambar)" d="M1034 666 L1048 623 L1082 628Z"/>
+      <path fill="url(#ix-oro)" d="M1048 623 L1082 628 L1053 642Z"/>
+      <path fill="#603603" d="M1034 666 L1048 623 L1053 642Z"/>
+      <path fill="#fff3ce" d="M1048 623 L1054 640 L1082 628 L1052 644Z"/>
+    </g>
+  </g>
+</svg>

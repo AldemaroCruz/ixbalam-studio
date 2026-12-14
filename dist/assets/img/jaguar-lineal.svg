@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1254" height="1254" viewBox="0 0 1254 1254" fill="none" stroke="#101010" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="ix-titulo ix-desc">
+  <title id="ix-titulo">Ixbalam Studio · Jaguar lineal</title>
+  <desc id="ix-desc">Cabeza de jaguar en tres cuartos. Contorno y facetas de obsidiana, detalles dorados, espiral en la sien y cuatro fragmentos flotantes.</desc>
+  <g id="ix-cabeza">
+    <g id="ix-contorno" inkscape:groupmode="layer" inkscape:label="Contorno" stroke-width="11">
+      <path id="ix-silueta" d="M180 389 Q145 326 140 306 C129 244 131 179 167 154 Q187 136 197 137 Q270 159 375 212 L418 197 Q524 164 585 145 Q601 140 624 143 L730 152 Q825 77 886 52 C922 42 951 55 974 85 Q1018 125 1020 188 Q1023 228 1011 285 L982 319 L1030 386 L997 489 L1037 546 L1007 609 L950 654 L965 684 L943 791 L746 970 L684 966 L574 994 L438 1081 L294 1109 L237 1069 L197 991 L205 921 L190 928 L148 862 L125 781 L147 716 L148 693 Q126 625 123 581 Q127 545 149 503 L130 478 Q124 468 129 459 L153 425Z"/>
+    </g>
+    <g id="ix-facetas" inkscape:groupmode="layer" inkscape:label="Facetas de obsidiana" stroke-width="6.5">
+      <g id="ix-orejas">
+        <path d="M180 389 L231 325 L271 278 L295 251 L375 212 M144 194 Q176 166 194 164 L271 278 L197 137 M194 164 L231 325 M140 306 L201 363"/>
+        <path d="M730 152 L692 185 L630 240 L722 281 L773 193 L901 69 Q937 67 974 85 M901 69 L923 191 L1008 134 M923 191 L868 318 L980 258 L1020 188 M980 258 L930 372 L982 319 M930 372 L949 437 L997 489 M949 437 L894 384 L858 347 L868 318 M858 347 L722 281 M773 193 L647 225"/>
+      </g>
+      <g id="ix-frente">
+        <path d="M153 425 L187 408 L277 320 L418 197 M187 408 L245 510 L277 320 L315 394 L263 474 L234 557 M127 467 Q190 464 228 482"/>
+        <path d="M585 145 L456 241 L692 185 M406 387 L579 273 L630 240 L695 332 L894 384 M579 273 L529 392 L398 461 M529 392 L695 332 L727 407 L773 512 L855 459"/>
+        <path d="M406 387 L300 540 L234 557 M406 387 L398 461 L386 513 L300 540 M386 513 L407 515 L455 484 L529 392 M407 515 L388 554 L408 585 L390 674 Q389 699 364 714"/>
+      </g>
+      <g id="ix-puente">
+        <path d="M148 693 L170 652 L219 575 L234 557 M123 581 L170 652 M151 497 Q166 545 177 557 Q188 569 219 575 M300 540 L211 705 M388 554 L310 687 M408 585 L456 591 L521 608 L765 520 L773 512"/>
+        <path d="M456 591 L487 547 Q560 547 605 504 Q617 493 635 461 Q657 422 674 417 L727 407"/>
+      </g>
+      <g id="ix-mejilla">
+        <path d="M984 475 L945 513 L864 580 L733 679 L714 884 L746 970 L851 818 L714 884 L810 739 L875 703 L864 580 M945 513 L937 669 L875 703 M945 513 L1026 568 M937 669 L950 654 M937 669 L851 818"/>
+        <path d="M408 585 L485 666 L521 608 M485 666 L544 750 L592 698 M544 750 L562 777 L609 841 L733 679 M468 944 L511 985 L535 953 L609 841 M535 953 L714 884 M511 985 L438 1081"/>
+        <path d="M468 944 L366 858 L562 777Z"/>
+      </g>
+      <g id="ix-menton">
+        <path d="M125 781 L240 831 L246 875 M197 991 L224 984 L261 912 Q291 924 328 949 M224 984 L292 1105 L325 1067 M404 1041 L438 1081"/>
+      </g>
+    </g>
+    <g id="ix-incrustaciones" inkscape:groupmode="layer" inkscape:label="Incrustaciones doradas" stroke="#D99310" stroke-width="9">
+      <path id="ix-frente-oro" d="M315 394 L456 241 L406 387Z"/>
+      <path id="ix-mejilla-oro" d="M592 698 L765 520 L733 679Z"/>
+      <path id="ix-menton-oro" d="M328 949 L404 1041 L325 1067Z"/>
+      <path id="ix-filo-oro" d="M851 818 L965 684 L943 791Z" stroke-width="10.5"/>
+      <path id="ix-espiral" d="M855 459 L851 394 L777 384 L778 442 L829 447 L828 414 L802 412 L802 421" stroke-linejoin="miter" stroke-linecap="square"/>
+      <path d="M773 191 L888 55" stroke-width="7.5"/>
+    </g>
+    <g id="ix-expresion" inkscape:groupmode="layer" inkscape:label="Mirada y hocico">
+      <g id="ix-ojos">
+        <path d="M184 491 Q183 526 204 541 Q222 550 235 540 M482 477 C492 525 560 536 584 474 Q589 461 587 445" stroke="#D99310" stroke-width="9"/>
+        <g id="ix-ojo-izquierdo" fill="#101010" stroke="none">
+          <path d="M208 492 Q206 515 219 534 Q232 512 228 501Z"/>
+        </g>
+        <g id="ix-ojo-derecho" fill="#101010" stroke="none">
+          <path d="M519 461 Q518 481 534 503 Q551 474 545 452Z"/>
+        </g>
+        <path fill="#101010" stroke="none" d="M146 494 Q172 467 236 499 L247 506 L241 535 Q238 501 201 495 Q169 488 150 506Z M407 590 L461 489 Q499 454 581 437 L690 409 L667 421 Q629 430 613 444 L593 482 Q591 457 589 447 Q542 453 490 479 L460 527 Q437 539 407 590Z"/>
+        <path d="M168 495 Q179 557 231 551 M441 544 Q463 519 508 524 Q575 532 600 449" stroke-width="7.5"/>
+      </g>
+      <g id="ix-hocico">
+        <path d="M148 704 Q149 694 177 699 L211 705 L310 687 L364 714 Q347 731 311 747 Q282 760 240 831 Q222 815 200 781 Q189 761 169 752 Q151 741 148 716Z" stroke-width="8"/>
+        <path fill="#101010" stroke="none" d="M157 739 Q197 724 215 760 Q222 776 234 819 L214 800 Q201 744 169 752Z M237 826 Q249 812 253 778 Q258 723 314 727 Q344 732 369 701 L391 670 Q389 711 357 727 L321 745 Q281 739 266 790Z M237 830 Q337 779 473 730 Q488 728 474 735 L241 835Z"/>
+        <path fill="#101010" stroke="none" d="M181 920 Q217 890 244 864 Q361 917 455 932 L562 777 L475 940 L473 956 Q354 931 251 885 L208 924 L188 932Z"/>
+      </g>
+    </g>
+  </g>
+  <g id="ix-fragmentos" inkscape:groupmode="layer" inkscape:label="Fragmentos flotantes" stroke-width="9.5">
+    <g id="ix-fragmento-1"><path d="M1045 455 L1095 359 L1159 318 L1140 390Z"/></g>
+    <g id="ix-fragmento-2" stroke="#D99310"><path d="M1072 575 L1111 480 L1178 447 L1140 514Z"/></g>
+    <g id="ix-fragmento-3"><path d="M1093 623 L1107 603 L1152 584 L1128 622 L1103 639Z"/></g>
+    <g id="ix-fragmento-4" stroke="#D99310"><path d="M1015 701 L1031 657 L1061 662Z"/></g>
+  </g>
+</svg>
