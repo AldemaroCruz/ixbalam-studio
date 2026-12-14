@@ -48,7 +48,7 @@ El job `security` valida [Terraform](infra/README.md) después de actionlint y G
 ### Requisitos antes de la primera operación real
 
 1. Autorizar una identidad WIF exclusiva de infraestructura y un backend GCS de administración ya disponible para el estado inicial. Ambos están pendientes de confirmación. El publicador del sitio no recibe permisos de infraestructura ni acceso al estado.
-2. Incorporar en otro PR un workflow manual independiente, con entorno protegido, aprobación del SHA vigente de main y de la huella del plan. Verificar ambos antes de aplicar. El merge solo valida. Las operaciones de alta, migración y recuperación quedan reservadas a GitHub Actions.
+2. Revisar los requisitos del [workflow manual de infraestructura](infra/OPERACIONES.md). Está desactivado por defecto y separa plan y aplicación en dos solicitudes. Se exigen el SHA vigente de main, el plan exacto y revisión independiente. Un merge solo valida. La migración y la recuperación requerirán procedimientos propios en GitHub Actions.
 3. Confirmar el proyecto dedicado, la cuenta de facturación, la ubicación del estado y los recursos existentes. Tras autorizar la infraestructura, preparar Hosting con `enable_deploy=false`. Activar su identidad en un plan separado y aprobado.
 4. Para la publicación, el entorno `production` debe admitir exclusivamente la rama `main`. El job `production-check` valida esta restricción antes del job con OIDC. Si falta el entorno o la regla, el flujo se detiene. El token de Hosting dura 300 segundos y usa el alcance `firebase.hosting`.
 5. Las tres variables del entorno `production` provendrán de la salida `production_variables` del plan de activación aplicado. No son claves.

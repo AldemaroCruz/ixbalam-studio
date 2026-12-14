@@ -59,7 +59,7 @@ Para comparar el diseño, usá las páginas 3 y 4 del PDF a 1440 y 390 px, respe
 
 ## Publicación e infraestructura
 
-Los PR y los pushes a main ejecutan las pruebas del sitio y la [validación de Terraform](infra/README.md) sin acceso a Google. La [guía de CI](GUIA-CICD.md) describe los controles de GitHub Actions y la publicación manual protegida en Firebase Hosting. La infraestructura requiere otro workflow con su propia identidad y aprobación del plan. Las publicaciones y reversiones se realizan exclusivamente en GitHub Actions.
+Los PR y los pushes a main ejecutan las pruebas del sitio y la [validación de Terraform](infra/README.md) sin acceso a Google. La [guía de CI](GUIA-CICD.md) describe los controles de GitHub Actions y la publicación manual protegida en Firebase Hosting. El [workflow de infraestructura](infra/OPERACIONES.md) está desactivado por defecto y separa las identidades de plan y aplicación. Las publicaciones y reversiones se realizan exclusivamente en GitHub Actions.
 
 Solo los recursos de `ci/public-files.txt` forman parte del contenido público. Las ocho cabeceras de `dist/_headers` se aplican como configuración. Tras publicar, el workflow comprueba por HTTPS las respuestas, la CSP, HSTS, los tipos MIME y el contenido. Las pruebas locales no certifican la configuración del alojamiento.
 

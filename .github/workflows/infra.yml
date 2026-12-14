@@ -1,0 +1,134 @@
+name: Ixbalam Terraform
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operación
+        type: choice
+        required: true
+        options: [plan, apply]
+      root:
+        description: Raíz
+        type: choice
+        required: true
+        options: [bootstrap, hosting]
+      sha:
+        description: SHA completo vigente de main
+        type: string
+        required: true
+      plan_run:
+        description: ID del run de plan (solo apply)
+        type: string
+      plan_attempt:
+        description: Intento del plan (solo apply)
+        type: string
+      generation:
+        description: Generación GCS del binario (solo apply)
+        type: string
+      sha256:
+        description: SHA-256 del plan revisado (solo apply)
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ixbalam-terraform-${{ inputs.root == 'bootstrap' && 'bootstrap' || 'hosting' }}
+  cancel-in-progress: false
+
+env:
+  IXBALAM_INFRA_ENABLED: ${{ vars.IXBALAM_INFRA_ENABLED }}
+  IXBALAM_TARGET_SHA256: ${{ vars[inputs.root == 'bootstrap' && 'IXBALAM_BOOTSTRAP_SHA256' || 'IXBALAM_HOSTING_SHA256'] }}
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Rechazar solicitudes deshabilitadas o de otro origen antes del checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$IXBALAM_INFRA_ENABLED" == true && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$IXBALAM_TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REPOSITORY_ID" == 1496864160 && "$GITHUB_REPOSITORY_OWNER_ID" == 25622607 ]]
+          [[ "$GITHUB_WORKFLOW_REF" == AldemaroCruz/ixbalam-studio/.github/workflows/infra.yml@refs/heads/main ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificar origen, CI, protecciones y entorno sin OIDC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node infra/checks/operate.mjs
+
+  plan:
+    name: Plan ${{ inputs.root }}
+    needs: preflight
+    if: >-
+      success() && needs.preflight.result == 'success' &&
+      inputs.operation == 'plan' && github.run_attempt == 1 &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    environment: infra-plan
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Generar el plan privado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IXBALAM_CONFIG: ${{ secrets[inputs.root == 'bootstrap' && 'IXBALAM_BOOTSTRAP_CONFIG' || 'IXBALAM_HOSTING_CONFIG'] }}
+        run: node infra/checks/operate.mjs
+
+  apply:
+    name: Apply ${{ inputs.root }}
+    needs: preflight
+    if: >-
+      success() && needs.preflight.result == 'success' &&
+      inputs.operation == 'apply' && github.run_attempt == 1 &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    environment: infra-apply
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificar y aplicar el plan de un solo uso
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IXBALAM_CONFIG: ${{ secrets[inputs.root == 'bootstrap' && 'IXBALAM_BOOTSTRAP_CONFIG' || 'IXBALAM_HOSTING_CONFIG'] }}
+        run: node infra/checks/operate.mjs

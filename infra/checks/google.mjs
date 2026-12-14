@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { digits } from './github.mjs';
+
+const maxBytes = 32 * 1024 * 1024;
+const scope = 'https://www.googleapis.com/auth/cloud-platform';
+
+async function http(fetcher, url, options = {}) {
+  const response = await fetcher(url, {
+    ...options, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30_000)
+  });
+  assert(response.status === 200);
+  return response;
+}
+
+// Solo este proceso recibe los tokens de corta duración. No escribirlos en archivos de salida.
+export async function exchange(env, cfg, fetcher = fetch) {
+  const endpoint = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+  assert(endpoint.protocol === 'https:' && endpoint.hostname.endsWith('.actions.githubusercontent.com'));
+  assert(env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+  const audience = '//iam.googleapis.com/' + cfg.provider;
+  endpoint.searchParams.set('audience', 'https:' + audience);
+  const oidc = await (await http(fetcher, endpoint, {
+    headers: { authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }
+  })).json();
+  assert(typeof oidc.value === 'string' && oidc.value);
+  async function post(url, payload, headers = {}) {
+    return (await http(fetcher, url, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(payload)
+    })).json();
+  }
+  const sts = await post('https://sts.googleapis.com/v1/token', {
+    audience, scope, grantType: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    requestedTokenType: 'urn:ietf:params:oauth:token-type:access_token',
+    subjectTokenType: 'urn:ietf:params:oauth:token-type:jwt', subjectToken: oidc.value
+  });
+  assert(typeof sts.access_token === 'string' && sts.access_token);
+  const service = await post(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${cfg.account}:generateAccessToken`,
+    { scope: [scope], lifetime: '1800s' }, { authorization: 'Bearer ' + sts.access_token });
+  assert(typeof service.accessToken === 'string' && service.accessToken);
+  return service.accessToken;
+}
+
+function checkBucket(b, name, owner, plans) {
+  assert(b.name === name && b.projectNumber === owner);
+  assert(b.iamConfiguration.uniformBucketLevelAccess.enabled === true);
+  assert(b.iamConfiguration.publicAccessPrevention === 'enforced');
+  if (!plans) return assert(b.versioning.enabled === true);
+  assert(!b.versioning?.enabled && !b.retentionPolicy && !b.defaultEventBasedHold);
+  assert(Number(b.softDeletePolicy?.retentionDurationSeconds ?? 0) === 0);
+  const rules = b.lifecycle.rule;
+  assert(rules.length === 1 && rules[0].action.type === 'Delete');
+  assert.deepEqual(rules[0].condition, { age: 1 });
+}
+
+export function storage(token, cfg, req, fetcher = fetch) {
+  const api = 'https://storage.googleapis.com';
+  const bucket = '/storage/v1/b/' + cfg.plans_bucket;
+  const prefix = `ixbalam/v1/${req.root}/${req.planRun}/${req.attempt}/`;
+  const headers = { authorization: 'Bearer ' + token };
+  const get = url => http(fetcher, url, { headers });
+  async function verify() {
+    const { backend, stateOwner, admin_number, admin_id, plans_bucket } = cfg;
+    const project = async (name, number) => {
+      const p = await (await get('https://cloudresourcemanager.googleapis.com/v3/projects/' + number)).json();
+      assert(p.name === 'projects/' + number && p.projectId === name && p.state === 'ACTIVE');
+    };
+    await project(admin_id, admin_number);
+    if (req.root === 'hosting') await project(cfg.project_id, cfg.project_number);
+    checkBucket(await (await get(api + bucket)).json(), plans_bucket, admin_number, true);
+    const state = await (await get(api + '/storage/v1/b/' + backend.bucket)).json();
+    checkBucket(state, backend.bucket, stateOwner, false);
+  }
+
+  function metadata(meta, name) {
+    assert(meta.bucket === cfg.plans_bucket && meta.name === name && digits(meta.generation));
+    assert(!meta.contentEncoding && Number(meta.size) > 0 && Number(meta.size) <= maxBytes);
+    const created = Date.parse(meta.timeCreated);
+    assert(Number.isSafeInteger(created));
+    return { created, generation: meta.generation };
+  }
+
+  async function create(key, bytes) {
+    assert(bytes.length > 0 && bytes.length <= maxBytes);
+    const name = prefix + key;
+    const params = new URLSearchParams({ name, uploadType: 'media', ifGenerationMatch: '0' });
+    const response = await http(fetcher, `${api}/upload${bucket}/o?${params}`, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/octet-stream' }, body: bytes
+    });
+    const result = await response.json();
+    assert(Number(result.size) === bytes.length);
+    return metadata(result, name);
+  }
+
+  async function read(key, expected) {
+    const name = prefix + key;
+    const url = api + bucket + '/o/' + encodeURIComponent(name);
+    const meta = await (await get(url)).json();
+    const info = metadata(meta, name);
+    if (expected) assert(info.generation === expected);
+    const query = new URLSearchParams({ alt: 'media', generation: info.generation, ifGenerationMatch: info.generation });
+    const response = await get(url + '?' + query);
+    assert(response.headers.get('x-goog-generation') === info.generation);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert(bytes.length === Number(meta.size));
+    return { ...info, bytes };
+  }
+
+  if (req.operation === 'plan') {
+    return { verify, save: bytes => create('plan.bin', bytes),
+      seal: record => create('receipt.json', Buffer.from(JSON.stringify(record))) };
+  }
+  return {
+    verify,
+    async load() {
+      const record = JSON.parse((await read('receipt.json')).bytes.toString('utf8'));
+      const binary = await read('plan.bin', req.generation);
+      return { record, ...binary };
+    },
+    // El único intento que recibe HTTP 200 puede llegar a terraform apply.
+    reserve: () => create('used', Buffer.from(req.run))
+  };
+}
