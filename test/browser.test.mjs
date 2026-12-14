@@ -68,6 +68,8 @@ async function openBrowser(t) {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Log.enable');
+  await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
   async function evaluate(expression) {
     const { result, exceptionDetails } = await send('Runtime.evaluate', {
@@ -77,12 +79,15 @@ async function openBrowser(t) {
     return result.value;
   }
 
-  async function navigate(url, width, height) {
+  async function navigate(url, width, height, { scripts = true } = {}) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const loaded = receive('Page.loadEventFired');
     await send('Page.navigate', { url });
     await loaded;
     await evaluate('document.fonts.ready.then(() => true)');
+    // La ventana de Xvfb puede recibir el foco después de que termine la carga.
+    if (scripts) await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    assert.ok(await evaluate('document.hasFocus()'), 'Chrome debe recibir el teclado');
   }
 
   async function key(key) {
@@ -108,8 +113,11 @@ test('Página en Chromium', {
   const reduceMotion = value => send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value }]
   });
-  const focus = selector => evaluate(`document.querySelector('${selector}').focus()`);
   const active = selector => evaluate(`document.activeElement.matches('${selector}')`);
+  async function focus(selector) {
+    await evaluate(`document.querySelector('${selector}').focus()`);
+    assert.ok(await active(selector), 'Falta el foco en ' + selector);
+  }
   const fits = () => evaluate('document.documentElement.scrollWidth <= innerWidth');
   const pressed = () => evaluate('document.querySelector(".jaguar").ariaPressed');
   const expanded = () => evaluate('document.querySelector(".menu-toggle").ariaExpanded');
@@ -231,7 +239,7 @@ test('Página en Chromium', {
 
   await t.test('Sin JavaScript se puede navegar y abrir el contacto', async () => {
     await send('Emulation.setScriptExecutionDisabled', { value: true });
-    await navigate(origin + '/?sin-js', 390, 844);
+    await navigate(origin + '/?sin-js', 390, 844, { scripts: false });
     assert.ok(await evaluate('document.querySelector(".menu-toggle").hidden'));
     assert.ok(await evaluate('document.querySelector("nav").offsetHeight > 0'));
     assert.ok(await evaluate('document.querySelector("picture img").naturalWidth > 0'));
