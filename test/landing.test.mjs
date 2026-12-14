@@ -46,7 +46,7 @@ test('La respuesta HTTP real incluye las cabeceras y el documento completo', { t
 test('Las rutas de inicio funcionan con y sin parámetros', () => {
   for (const path of ['/', '/index.html', '/?origen=boletin']) {
     const { status, data, headers } = request(path);
-    assert.equal(status, 200);
+    assert.equal(status, 404, 'Ensayo negativo del gate en el PR #1. La portada responde 200.');
     assert.equal(data.toString(), html);
     assert.equal(headers['Content-Type'], 'text/html; charset=utf-8');
     assert.equal(headers['Cache-Control'], 'no-cache');
