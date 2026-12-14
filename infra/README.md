@@ -1,6 +1,6 @@
 # Ixbalam Studio · Validación de infraestructura
 
-El job `security` valida Terraform en GitHub Actions sin conexión a Google. El repositorio no incluye un workflow de aplicación de infraestructura. El aprovisionamiento, la publicación y la recuperación quedan reservados a GitHub Actions.
+El job `security` valida Terraform en GitHub Actions sin conexión a Google. El [workflow manual de infraestructura](OPERACIONES.md) está desactivado por defecto. Las pruebas de Node simulan las API, el almacenamiento y la ejecución de Terraform. El aprovisionamiento, la publicación y la recuperación quedan reservados a GitHub Actions.
 
 ## Decisiones y límites
 
@@ -30,13 +30,7 @@ Ambos requisitos están **pendientes de confirmación**. El repositorio y la con
 1. Hace falta una identidad de infraestructura previa y autorizada que confíe en un workflow independiente de GitHub Actions. El proveedor WIF creado en hosting está limitado a la publicación de la landing y no sirve para crear su propio proyecto.
 2. Hace falta un bucket GCS de administración ya disponible para el estado de bootstrap, con permisos mínimos, versionamiento y acceso público bloqueado. Nunca usar el disco efímero del runner como única copia. Si falta alguno de estos requisitos, detener el alta hasta acordar un mecanismo inicial desde GitHub Actions. No introducir claves de larga duración ni usar como sustituto otros proyectos.
 
-En un PR posterior, diseñar el workflow de infraestructura con identidad independiente, protegida por rama main, ID de repo, ID de propietario, ruta del workflow, evento manual y entorno de infraestructura. Repetir los controles sobre el SHA actual. Comprobar antes de cada operación que main sigue en el SHA aprobado. No darle acceso al estado al workflow que publica el sitio.
-
-- Bootstrap debe usar el backend de administración con prefijo exclusivo para Ixbalam. Se requieren ID de proyecto disponible, cuenta de facturación aprobada, ubicación autorizada y carpeta opcional. No registrar datos sensibles en Git ni en logs.
-- Hosting debe usar el bucket privado que creó bootstrap con otro prefijo. Verificar la titularidad del proyecto y del sitio. Si ya existen, acordar importación antes de continuar. La asociación a Firebase no se puede retirar. Mantener enable_deploy=false hasta aprobar el acceso.
-- Separar plan y aplicación. Aprobar explícitamente el SHA y la huella del plan, impedir ejecuciones concurrentes y limitar acceso, exposición y retención del plan. En un repositorio público nunca guardar planes con secretos en artefactos visibles. Si el plan cambia o queda obsoleto, exigir revisión nueva. No autorizar un apply por el mero hecho de hacer merge.
-- La activación de WIF para Hosting requiere un plan adicional con enable_deploy=true y comprobar la restricción del entorno production a main. La salida production_variables alimentará las tres variables de GitHub. El workflow ixbalam.yml solo publicará el sitio mediante workflow_dispatch, publicar=true y todos los controles aprobados. Un release en web.app ya es público. No cambiar DNS en esta etapa.
-- Para una reversión de código, integrar el cambio por PR y publicar el nuevo SHA mediante el mismo workflow protegido. Ante errores de infraestructura, revisar el estado remoto y generar un plan de recuperación separado. No ejecutar cambios por fuera de GitHub Actions.
+La [guía de operaciones](OPERACIONES.md) define las dos solicitudes manuales, la configuración por raíz, las identidades separadas y los requisitos de revisión privada. La activación del publicador de Firebase, las importaciones, las migraciones y la recuperación quedan fuera del flujo. Si ya existe infraestructura, detener el alta y acordar el procedimiento antes de continuar.
 
 ## Referencias
 
