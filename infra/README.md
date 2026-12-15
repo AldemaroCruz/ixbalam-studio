@@ -5,7 +5,7 @@ El job `security` valida Terraform en GitHub Actions sin conexión a Google. El 
 ## Decisiones y límites
 
 - Terraform CLI 1.17.3 autogestionado y proveedores oficiales google y google-beta 8.12.0. Firebase Hosting se gestiona mediante google-beta. Se incluyen los archivos de bloqueo de las tres raíces con proveedores de Google. No hay módulos remotos ni se usa HCP Terraform.
-- `bootstrap/` crea un proyecto nuevo con facturación, sin red por defecto, y un bucket GCS privado, versionado y protegido contra destrucción. Eliminar la red automática durante el alta puede habilitar Compute Engine. La ubicación del bucket y la facturación deben ser decisiones explícitas. No se presupone ningún identificador comercial.
+- `bootstrap/` importa el proyecto exclusivo previamente verificado y facturado. Crea su bucket privado de estado en `US-CENTRAL1` con versionado y protección contra borrado. No concede autoridad para crear proyectos, tocar redes ni administrar facturación.
 - `hosting/` habilita APIs, agrega Firebase al proyecto y prepara el sitio predeterminado. No sube una versión, registra dominios ni administra DNS. Se crea una cuenta dedicada, un rol personalizado y un proveedor federado deshabilitados para uso por GitHub hasta solicitar su activación. El rol se crea sin asignar.
 - `modules/trust/` usa el ID de AldemaroCruz (25622607), el ID del repositorio (1496864160), la ruta de workflow y los demás requisitos del commit 7928d73733dd044c6980da1ba7d61ea0019d6043. Si cambia esa identidad, revisá tanto el módulo como el workflow. Mantené el pool exclusivo para ese proveedor.
 - El publicador solo debe tener los permisos firebasehosting.sites.get y firebasehosting.sites.update en el proyecto dedicado. La administración de Terraform debe usar una identidad distinta. Nunca des al publicador permisos para modificar su propia confianza, administrar IAM ni acceder al bucket.
@@ -31,7 +31,7 @@ Ambos requisitos están **pendientes de confirmación**. El repositorio y la con
 1. Hace falta una identidad de infraestructura previa y autorizada que confíe en un workflow independiente de GitHub Actions. El proveedor WIF creado en hosting está limitado a la publicación de la landing y no sirve para crear su propio proyecto.
 2. Hace falta un bucket GCS de administración ya disponible para el estado de bootstrap, con permisos mínimos, versionamiento y acceso público bloqueado. Nunca usar el disco efímero del runner como única copia. Si falta alguno de estos requisitos, detener el alta hasta acordar un mecanismo inicial desde GitHub Actions. No introducir claves de larga duración ni usar como sustituto otros proyectos.
 
-La [guía de operaciones](OPERACIONES.md) define las dos solicitudes manuales, la configuración por raíz, las identidades separadas y los requisitos de revisión privada. La fase activation tiene un control adicional y usa el estado de hosting. Las importaciones, las migraciones y la recuperación quedan fuera del flujo. Si ya existe infraestructura, detener el alta y acordar el procedimiento antes de continuar.
+La [guía de operaciones](OPERACIONES.md) define las dos solicitudes manuales, la configuración por raíz, las identidades separadas y los requisitos de revisión privada. La fase activation tiene un control adicional y usa el estado de hosting. Las importaciones distintas de `google_project.web`, las migraciones y la recuperación quedan fuera del flujo. Si ya existe infraestructura, detener el alta y acordar el procedimiento antes de continuar.
 
 ## Referencias
 

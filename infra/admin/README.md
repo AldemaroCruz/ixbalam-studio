@@ -61,7 +61,7 @@ Para crear y releer los pools, comprobar también el permiso de lectura `iam.wor
 
 ## Comprobaciones que no puede resolver la CI
 
-Antes del alta se debe comprobar el permiso `resourcemanager.projects.create` en el padre propio autorizado, la lectura de la cuenta de facturación, `billing.resourceAssociations.create` en esa cuenta y `resourcemanager.projects.createBillingAssignment` sobre el destino. Verificar también el alcance de las operaciones de servicios, IAM y Firebase sobre el proyecto web. Los permisos para administrar el proyecto y la facturación se deben conciliar con la política externa una vez identificado el ámbito. Esta raíz no otorga privilegios globales, Owner ni Editor. Bloquear la operación si no se pueden acotar los permisos o si la creación heredaría privilegios no autorizados.
+Antes del alta, verificar la procedencia del proyecto web vacío, su carpeta exclusiva y su vínculo de facturación. Las identidades de Actions solo consultan el vínculo mediante `resourcemanager.projects.get`. No concederles permisos de organización, creación de proyectos o cuenta de facturación. La segunda ventana administrativa habilita exclusivamente el acceso al estado de hosting tras comprobar el bucket creado por bootstrap.
 
 Verificar en privado los permisos efectivos, el estado remoto y el inventario tras cada operación. Si se interrumpe una aplicación, comprobar el resultado parcial antes de solicitar otro plan. No se almacenan estados, planes ni parámetros privados en GitHub.
 

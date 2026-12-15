@@ -2,14 +2,16 @@
 
 **Estado inicial desactivado.** [Ixbalam Terraform](../.github/workflows/infra.yml) solo admite solicitudes manuales. El PR y los pushes a `main` ejecutan las pruebas de [Ixbalam Studio](../.github/workflows/ixbalam.yml). El merge no autoriza operaciones.
 
-Quedan pendientes de confirmación las identidades WIF administrativas, el bucket remoto inicial y el almacén privado de planes. La [raíz administrativa](admin/README.md) requiere una primera confianza externa y su propio workflow manual. Su ventana y la de este flujo son excluyentes. Verificar la autorización del destino, la facturación, los entornos y la modalidad de revisión antes de operar. Si falta un requisito, mantener el flujo bloqueado. Ninguna prueba simulada demuestra los permisos en Google.
+Confirmar por lectura las identidades administrativas y los buckets privados antes de operar. La [raíz administrativa](admin/README.md) y la de infraestructura usan ventanas excluyentes. Comprobar el estado de las habilitaciones antes de cada solicitud.
 
 ## Límites del alta
 
 - `bootstrap` usa un [backend GCS preexistente](https://developer.hashicorp.com/terraform/language/backend/gcs) del proyecto administrativo, con prefijo `ixbalam/terraform/bootstrap`. El bucket que propone crear para la web no puede guardar el estado inicial.
 - `hosting` usa el bucket `ixbalam-tf-<número del proyecto web>` que creó bootstrap, con prefijo `ixbalam/terraform/hosting`. Confirmar la titularidad y el número del proyecto antes de autorizar esta raíz.
 - Ambas raíces usan el workspace `default`, estado remoto versionado, bloqueo nativo y una ejecución por raíz. GitHub no cancela la operación en curso. No se admite repetir un intento.
-- En bootstrap y hosting la política admite altas de los recursos enumerados en [plan.mjs](checks/plan.mjs) y recursos esperados sin cambios. Estas dos raíces no tienen fuentes externas de datos. Se rechazan las operaciones fuera de la lista, la deriva, las importaciones, las bajas, las actualizaciones y los reemplazos. No se admiten permisos de publicación. Hosting mantiene `enable_deploy=false`.
+- Solo bootstrap admite la [importación declarativa](https://developer.hashicorp.com/terraform/language/block/import) de `google_project.web` mediante el ID de texto. Requiere un proyecto exclusivo ya creado y facturado y un estado inicial vacío. Verificar titularidad, carpeta, ausencia de otra gestión del proyecto y política e inventario de red antes de operar. Si el estado ya contiene el proyecto, solo se admite su lectura sin cambios.
+- Contrastar ID, número, carpeta, nombre, etiquetas efectivas y facturación en Google antes del plan y de la reserva. El [importador fijado](https://github.com/hashicorp/terraform-provider-google/blob/v8.12.0/google/services/resourcemanager/resource_google_project.go) inicializa `auto_create_network` en verdadero. Al importar se permite normalizarlo a falso y reflejar las dos etiquetas existentes. No conceder permisos de modificación de red, alta de proyectos ni gestión de facturación. La importación figura en el recibo incluso con `no-op`. Tras aplicar, verificar en el runner el proyecto incorporado y el bucket con su número exacto.
+- Las demás altas de bootstrap y hosting están limitadas a los recursos de [plan.mjs](checks/plan.mjs). Se rechazan la deriva, otras importaciones, bajas, movimientos y reemplazos. Hosting mantiene `enable_deploy=false`.
 - Revisar los recursos existentes antes de cualquier alta. La asociación de Firebase con un proyecto es irreversible. La activación de Hosting requiere su propio plan. Una adopción, recuperación, migración o modificación adicional requiere otra revisión. No hay una ruta local de alta ni un encadenamiento de raíces.
 
 ## Configuración pendiente de autorización
@@ -23,11 +25,11 @@ Cada entorno tendrá el mismo secreto de configuración por raíz aprobada, `IXB
 | Campo | Alcance y significado |
 | --- | --- |
 | `admin_id`, `admin_number` | ID y número del proyecto administrativo autorizado para WIF y almacenamiento |
-| `admin_bucket`, `plans_bucket` | Nombres distintos del bucket inicial y del almacén de planes del proyecto administrativo |
+| `admin_bucket`, `plans_bucket` | `ixbalam-admin-tf-<número administrativo>` e `ixbalam-plans-<número administrativo>` |
 | `project_id` | ID del proyecto exclusivo de la landing, distinto del administrativo |
 | `billing_account`, `state_location` | Solo bootstrap. Cuenta aprobada y ubicación autorizada `US-CENTRAL1` |
-| `folder_id` | Solo bootstrap. ID de carpeta o cadena vacía si no corresponde |
-| `project_number` | Solo hosting. Número del proyecto de la web ya confirmado |
+| `folder_id` | Solo bootstrap. ID numérico obligatorio de la carpeta exclusiva |
+| `project_number` | Número web confirmado en ambas raíces, distinto del administrativo |
 
 Para cada raíz, la huella aprobada es el SHA-256 hexadecimal en minúsculas de los bytes UTF-8 del JSON compacto, con las claves ordenadas y sin salto final. La función `targetHash` define la representación exacta. La preparación privada y la aprobación de la configuración son externas al workflow. Preflight exige que exista la huella y el job protegido la recalcula antes de solicitar OIDC. Sin coincidencia se detiene. GitHub toma las variables al iniciar la solicitud. Ante un cambio de autorización, cancelar los trabajos pendientes y revisar la confianza externa.
 

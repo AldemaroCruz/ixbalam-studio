@@ -83,6 +83,7 @@ export async function operate(env, event, io = live, stage = () => {}) {
       const bytes = tf.plan(cfg);
       stage('política de cambios');
       const actions = review(bytes);
+      if (req.root === 'bootstrap') await store.bootstrapState(actions, !actions.length);
       if (!actions.length) return 'Sin altas pendientes. No hay un plan para aplicar.';
       await verify();
       stage('almacenamiento privado');
@@ -111,12 +112,19 @@ export async function operate(env, event, io = live, stage = () => {}) {
     }
     await store.verify();
     await validate();
+    if (req.root === 'bootstrap') await store.bootstrapState(actions);
     stage('reserva de uso único');
     await store.reserve();
     // Una denegación o un error posterior a la reserva no libera el plan.
     await validate();
+    if (req.root === 'bootstrap') await store.verify();
     stage('aplicación del binario reservado');
     tf.apply(bytes);
+    if (req.root === 'bootstrap') {
+      stage('comprobación del proyecto incorporado y el estado remoto');
+      await store.verify();
+      await store.bootstrapState(actions, true);
+    }
     return `Plan de ${req.root} aplicado para ${req.sha}.`;
   } finally {
     tf.dispose();
@@ -136,19 +144,27 @@ if (import.meta.main) {
     if (reference) console.log(reference);
   } catch (error) {
     // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
-    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|bootstrap|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
     const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
     const stderr = error.stderr?.toString() ?? '';
     const denied = [
       'storage.objects.create', 'storage.objects.get', 'storage.objects.delete', 'storage.objects.list',
       'storage.buckets.get', 'storage.buckets.create', 'storage.buckets.getIamPolicy', 'storage.buckets.setIamPolicy',
       'resourcemanager.projects.get', 'resourcemanager.projects.getIamPolicy', 'resourcemanager.projects.setIamPolicy',
-      'serviceusage.services.enable', 'serviceusage.services.use', 'serviceusage.services.list',
+      'serviceusage.services.enable', 'serviceusage.services.use', 'serviceusage.services.list', 'serviceusage.services.get',
+      'firebase.projects.update', 'firebase.projects.get', 'firebasehosting.sites.create', 'firebasehosting.sites.get',
+      'resourcemanager.projects.update', 'iam.serviceAccounts.get', 'iam.serviceAccounts.enable',
+      'iam.workloadIdentityPools.update', 'iam.workloadIdentityPoolProviders.update',
       'iam.roles.get', 'iam.roles.create', 'iam.serviceAccounts.getIamPolicy', 'iam.serviceAccounts.setIamPolicy',
       'iam.serviceAccounts.create', 'iam.workloadIdentityPools.create', 'iam.workloadIdentityPoolProviders.create',
       'iam.workloadIdentityPools.get', 'iam.workloadIdentityPools.getAttestationRules', 'iam.workloadIdentityPoolProviders.get'
     ].filter(permission => stderr.includes(permission));
     const hint = denied.length ? ' · Revisar ' + denied.join(', ') : '';
+    const codes = ['ALREADY_EXISTS', 'PERMISSION_DENIED', 'SERVICE_DISABLED', 'TERMS_OF_SERVICE',
+      'FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'NOT_FOUND', 'does not exist', 'already exists',
+      'Error acquiring the state lock', 'Error importing', 'Error creating', 'Error updating',
+      'Error 403', 'Error 404', 'Error 400', 'Error 409'].filter(x => stderr.includes(x));
+    if (codes.length) console.error('Diagnóstico del proveedor · ' + codes.join(', '));
     console.error(`::error::Operación bloqueada en la etapa de ${stage}${where}${hint}. Revisá la evidencia privada.`);
     process.exitCode = 1;
   }

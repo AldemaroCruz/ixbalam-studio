@@ -1,13 +1,14 @@
-# Raíz de alta inicial. Solo se usa para un proyecto nuevo dedicado a la landing.
+# Incorporar el proyecto vacío verificado, sin alterar la red ni la facturación.
 provider "google" {
-  user_project_override = false
+  user_project_override           = false
+  add_terraform_attribution_label = false
 }
 
 variable "project_id" {
   type        = string
-  description = "ID globalmente único del proyecto nuevo de la web."
+  description = "ID del proyecto web verificado antes del plan."
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id))
+    condition     = length(var.project_id) <= 30 && can(regex("^ixbalam-studio(-[a-z0-9-]*[a-z0-9])?$", var.project_id))
     error_message = "Usá un ID de proyecto válido de 6 a 30 caracteres."
   }
 }
@@ -22,18 +23,33 @@ variable "billing_account" {
 }
 
 variable "folder_id" {
-  type        = string
-  default     = null
-  description = "ID numérico de carpeta si el proyecto pertenece a una organización."
+  type = string
+  validation {
+    condition     = can(regex("^[1-9][0-9]{0,18}$", var.folder_id))
+    error_message = "Se requiere una carpeta exclusiva verificada."
+  }
+}
+
+variable "project_number" {
+  type = string
+  validation {
+    condition     = can(regex("^[1-9][0-9]{0,18}$", var.project_number))
+    error_message = "Se requiere el número verificado del proyecto web."
+  }
 }
 
 variable "state_location" {
   type        = string
   description = "Ubicación autorizada del bucket del estado de Terraform."
   validation {
-    condition     = length(trimspace(var.state_location)) > 1
+    condition     = var.state_location == "US-CENTRAL1"
     error_message = "Seleccioná la región del estado antes del primer plan."
   }
+}
+
+import {
+  to = google_project.web
+  id = var.project_id
 }
 
 resource "google_project" "web" {
@@ -47,6 +63,10 @@ resource "google_project" "web" {
 
   lifecycle {
     prevent_destroy = true
+    postcondition {
+      condition     = tostring(self.number) == var.project_number
+      error_message = "El número importado no corresponde al proyecto verificado."
+    }
   }
 }
 
@@ -63,7 +83,7 @@ resource "google_project_service" "initial" {
 
 resource "google_storage_bucket" "state" {
   project                     = google_project.web.project_id
-  name                        = "ixbalam-tf-${google_project.web.number}"
+  name                        = "ixbalam-tf-${var.project_number}"
   location                    = var.state_location
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
