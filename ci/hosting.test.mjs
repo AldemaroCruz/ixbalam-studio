@@ -149,6 +149,53 @@ test('Los destinos inesperados no reciben credenciales', async () => {
   assert.ok(seen.every(url => url.startsWith(base)));
 });
 
+test('Reanudar exige un borrador vacío del mismo publicador, SHA, política y huella', async () => {
+  const created = '2026-01-01T00:00:00Z';
+  const id = 'a'.repeat(16);
+  const draft = 'sites/' + site + '/versions/' + id;
+  const resume = [commit, input.fingerprint, id, created].join('|');
+  for (const bad of ['', 'fecha', 'autor', 'estado', 'política', 'ocupado', 'otra página', 'hash', '403']) {
+    let files;
+    let releases = 0;
+    const config = JSON.parse(JSON.stringify(input.config));
+    async function transport(url, options) {
+      assert.equal(options.redirect, 'error');
+      if (url === base + draft) {
+        assert.equal(options.method, 'GET');
+        if (bad === '403') return Response.json({ error: { status: 'PERMISSION_DENIED', message: 'privado' } }, { status: 403 });
+        return Response.json({ name: draft, config: bad === 'política' ? {} : config,
+          status: bad === 'estado' ? 'FINALIZED' : 'CREATED', createTime: bad === 'fecha' ? '' : created,
+          createUser: { email: bad === 'autor' ? 'otro' : 'ixbalam-hosting@' + site + '.iam.gserviceaccount.com' } });
+      }
+      if (url === base + draft + '/files?pageSize=100') {
+        if (!files) return Response.json(bad === 'ocupado' ? { files: [{}] } : bad === 'otra página' ? { nextPageToken: 'x' } : {});
+        return Response.json({ files: Object.entries(files).map(([path, hash]) => ({ path, hash: bad === 'hash' ? 'x' : hash })) });
+      }
+      if (url === base + draft + ':populateFiles') {
+        files = JSON.parse(options.body).files;
+        return Response.json({});
+      }
+      if (url === base + draft + '?updateMask=status') return Response.json({ name: draft, status: 'FINALIZED', config });
+      assert.equal(url, base + 'sites/' + site + '/releases?versionName=' + encodeURIComponent(draft));
+      releases++;
+      return Response.json({ version: { name: draft } });
+    }
+    const run = () => publish({ ...identity, resume, transport });
+    if (!bad) assert.equal(await run(), draft);
+    else if (bad === '403') await assert.rejects(run(), e => e.message.includes('PERMISSION_DENIED') && !e.message.includes('privado'));
+    else await assert.rejects(run());
+    assert.equal(releases, bad ? 0 : 1);
+  }
+});
+
+test('Un recibo de reanudación ajeno o mal formado no llega a la red', async () => {
+  const { seen, run } = simulation();
+  for (const resume of ['otro', [commit, input.fingerprint, '../redirect', '2026-01-01'].join('|'),
+    ['b'.repeat(40), input.fingerprint, 'a'.repeat(16), '2026-01-01'].join('|'),
+    [commit, '0'.repeat(64), 'a'.repeat(16), '2026-01-01'].join('|')]) await assert.rejects(run({ resume }));
+  assert.equal(seen.length, 0);
+});
+
 test('Una carga fallida o una versión incompleta nunca llegan al canal público', async () => {
   for (const mode of [{ failUpload: true }, { incomplete: true }]) {
     const { run, seen } = simulation(mode);
