@@ -3,12 +3,12 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
-import { storage, exchange, seedStorage } from './google.mjs';
+import { storage, exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { adminMismatch } from './admin.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, seedStorage, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -105,6 +105,10 @@ export async function operate(env, event, io = live, stage = () => {}) {
     stage('segunda revisión del plan');
     const actions = review(bytes);
     assert(actions.length);
+    if (req.root === 'admin' && !cfg.vars.verified_web) {
+      stage('permisos de federación de infraestructura');
+      await io.checkPoolAccess(token, cfg, actions);
+    }
     await store.verify();
     await validate();
     stage('reserva de uso único');

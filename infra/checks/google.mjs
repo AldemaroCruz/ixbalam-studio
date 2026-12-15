@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { digits } from './github.mjs';
 
 const maxBytes = 32 * 1024 * 1024;
@@ -133,6 +134,34 @@ export function storage(token, cfg, req, fetcher = fetch) {
     // El único intento que recibe HTTP 200 puede llegar a terraform apply.
     reserve: () => create('used', Buffer.from(req.run))
   };
+}
+
+// Consultar solo los permisos de las altas WIF verificadas. Reintentar únicamente
+// la lectura durante la propagación de IAM, antes de reservar el plan.
+export async function checkPoolAccess(token, cfg, actions, fetcher = fetch, wait = sleep) {
+  assert(cfg.direct && digits(cfg.admin_number) && !cfg.vars.verified_web);
+  const permissions = [];
+  for (const [address, resource] of [
+    ['infra', 'workloadIdentityPools'], ['github', 'workloadIdentityPoolProviders']
+  ]) {
+    const type = 'google_iam_workload_identity_pool' + (address === 'github' ? '_provider' : '');
+    if (actions.some(a => a.startsWith('create ' + type + '.' + address + '['))) {
+      permissions.push('iam.' + resource + '.create', 'iam.' + resource + '.get');
+    }
+  }
+  if (!permissions.length) return;
+  const url = 'https://cloudresourcemanager.googleapis.com/v3/projects/' + cfg.admin_number + ':testIamPermissions';
+  for (let attempt = 0; attempt < 7; attempt++) {
+    if (attempt) await wait(15_000);
+    const result = await (await http(fetcher, url, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ permissions })
+    })).json();
+    const granted = result.permissions ?? [];
+    assert(Array.isArray(granted));
+    if (permissions.every(p => granted.includes(p))) return;
+  }
+  throw new Error('Faltan permisos de creación o lectura de la federación de infraestructura.');
 }
 
 async function verifyAdmin(token, cfg, fetcher) {

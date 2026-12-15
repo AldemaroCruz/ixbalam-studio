@@ -5,7 +5,7 @@ import { adminMismatch, adminResources } from './admin.mjs';
 import { scenario } from './fixtures.mjs';
 import { configuration, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
-import { exchange, seedStorage } from './google.mjs';
+import { exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { repo } from './github.mjs';
 
 const admin = '.github/workflows/admin.yml';
@@ -98,6 +98,47 @@ test('Admin · preflight sin OIDC, almacenamiento explícito sin Terraform, dos 
   assert(!s.trace.includes('plan') && s.trace.indexOf('apply') > s.trace.indexOf('create:used'));
   await assert.rejects(s.invoke('apply', auth()));
   assert.equal(s.trace.filter(x => x === 'apply').length, 1);
+});
+
+test('Admin · WIF usa el número verificado y bloquea una sustitución de destino', async () => {
+  for (const type of ['google_iam_workload_identity_pool', 'google_iam_workload_identity_pool_provider']) {
+    const s = setup();
+    const row = s.adminPlan().resource_changes.find(r => r.type === type);
+    assert.equal(row.change.after.project, s.data.admin_number);
+    s.edit = plan => { plan.resource_changes.find(r => r.type === type).change.after.project = s.data.admin_id; };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert(!s.objects.size);
+  }
+});
+
+test('Admin · sin permisos de federación no reserva el plan ni aplica', async () => {
+  const s = setup();
+  await s.invoke('plan', auth());
+  assert(!s.trace.includes('permissions'));
+  s.onPermissions = () => { throw new Error('denegado'); };
+  await assert.rejects(s.invoke('apply', auth()), /denegado/);
+  assert(!s.objects.has('used') && !s.trace.includes('apply'));
+});
+
+test('Admin · la espera de IAM solo repite consultas y tiene límite', async () => {
+  const cfg = config(setup().data);
+  const actions = [...adminResources(cfg).keys()].map(k => 'create ' + k);
+  const expected = ['iam.workloadIdentityPools.create', 'iam.workloadIdentityPools.get',
+    'iam.workloadIdentityPoolProviders.create', 'iam.workloadIdentityPoolProviders.get'];
+  let reads = 0;
+  const read = async (url, o) => {
+    assert.equal(url, 'https://cloudresourcemanager.googleapis.com/v3/projects/111:testIamPermissions');
+    assert.equal(o.method, 'POST');
+    assert.deepEqual(JSON.parse(o.body), { permissions: expected });
+    return Response.json({ permissions: ++reads === 2 ? expected : expected.slice(1) });
+  };
+  const wait = async delay => assert.equal(delay, 15000);
+  await checkPoolAccess('mock', cfg, [], read, wait);
+  assert.equal(reads, 0);
+  await checkPoolAccess('mock', cfg, actions, read, wait);
+  assert.equal(reads, 2);
+  await assert.rejects(checkPoolAccess('mock', cfg, actions, read, wait), /Faltan permisos/);
+  assert.equal(reads, 9);
 });
 
 test('Admin · tras bootstrap solo se permite el acceso exacto al segundo estado', async () => {

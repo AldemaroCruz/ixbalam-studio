@@ -206,6 +206,7 @@ export function scenario(root = 'hosting') {
         return 'mock';
       },
       seedStorage: async () => { trace.push('seed'); },
+      checkPoolAccess: async () => { trace.push('permissions'); settings.onPermissions?.(); },
       storage: (...args) => storage(...args, cloud),
       workspace: directory => ({
         install() { trace.push('install'); settings.afterInstall?.(); },
