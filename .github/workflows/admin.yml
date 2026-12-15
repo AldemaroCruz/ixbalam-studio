@@ -29,11 +29,6 @@ on:
       sha256:
         description: SHA-256 del plan revisado (solo apply)
         type: string
-      repair:
-        description: Solo para conciliar las dos marcas de la ejecución 49444082195
-        type: choice
-        default: none
-        options: [none, pools-49444082195]
 
 permissions: {}
 
