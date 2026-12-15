@@ -144,7 +144,7 @@ if (import.meta.main) {
     if (reference) console.log(reference);
   } catch (error) {
     // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
-    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|bootstrap|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|activation|bootstrap|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
     const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
     const stderr = error.stderr?.toString() ?? '';
     const denied = [

@@ -148,6 +148,7 @@ function match(field, value, expected) {
         const { discovery_uri, jwks_json, ...rest } = item;
         assert([null, undefined, ''].includes(discovery_uri));
         assert([null, undefined, ''].includes(jwks_json));
+        rest.allowed_audiences ??= [];
         return rest;
       }
       const { description, ...rest } = item;
@@ -177,6 +178,24 @@ function normalizedMember(value, fields) {
   assert(typeof etag === 'string' && etag.length > 0);
   if (fields.bucket) rest.bucket = fields.bucket;
   return rest;
+}
+
+// La API omite listas opcionales vacías. Solo equivalen a [] si el proveedor
+// sigue siendo el OIDC exacto, sin delegación, claves ni emisores alternativos.
+export function providerSnapshot(value, fields, number = fields.project) {
+  const suffix = '/locations/global/workloadIdentityPools/' + fields.workload_identity_pool_id +
+    '/providers/' + fields.workload_identity_pool_provider_id;
+  assert.equal(value.id, 'projects/' + fields.project + suffix);
+  assert.equal(value.name, 'projects/' + number + suffix);
+  assert.equal(value.state, 'ACTIVE');
+  const normalized = { ...value };
+  for (const key of ['actor_providers', 'aws', 'saml', 'x509']) {
+    assert.deepEqual(value[key] ?? [], []);
+    normalized[key] = [];
+  }
+  for (const [key, expected] of Object.entries(fields)) match(key, value[key], expected);
+  normalized.oidc = fields.oidc;
+  return normalized;
 }
 
 function bucketSnapshot(value, fields) {
@@ -219,12 +238,15 @@ function verifyReadback(plan, expected) {
     seen.add(r.address);
     assert(r.mode === 'managed' && r.provider_name === row.provider_name && r.type === row.type);
     assert(['google_storage_bucket_iam_member', 'google_service_account_iam_member',
-      'google_project_iam_member', 'google_storage_bucket', 'google_iam_workload_identity_pool'].includes(r.type));
+      'google_project_iam_member', 'google_storage_bucket', 'google_iam_workload_identity_pool',
+      'google_iam_workload_identity_pool_provider'].includes(r.type));
     assert(!r.previous_address && !r.deposed && !r.change.importing && !r.change.replace_paths?.length);
     assert.deepEqual(r.change.actions, ['update']);
     assert.deepEqual(row.change.actions, ['no-op']);
     assert.deepEqual(row.change.before, r.change.after);
-    if (r.type === 'google_iam_workload_identity_pool') {
+    if (r.type === 'google_iam_workload_identity_pool_provider') {
+      assert.deepEqual(providerSnapshot(r.change.before, fields), providerSnapshot(r.change.after, fields));
+    } else if (r.type === 'google_iam_workload_identity_pool') {
       assert.deepEqual(checkPoolSnapshot(r.change.before, fields, true), checkPoolSnapshot(r.change.after, fields));
     } else if (r.type === 'google_storage_bucket') {
       assert(['google_storage_bucket.state', 'google_storage_bucket.plans'].includes(r.address));
@@ -259,7 +281,9 @@ export function inspectAdmin(plan, cfg) {
       match(field, c.after[field], value);
     }
     if (type === 'google_storage_bucket') validateBucket(address.split('.')[1], c.after);
-    if (type === 'google_iam_workload_identity_pool_provider') assert(!c.after.aws?.length && !c.after.saml?.length && !c.after.x509?.length);
+    if (type === 'google_iam_workload_identity_pool_provider') {
+      assert(!c.after.aws?.length && !c.after.saml?.length && !c.after.x509?.length && !c.after.actor_providers?.length);
+    }
     if (type === 'google_project_iam_custom_role') assert(c.after.stage === 'GA' && !c.after.deleted);
     expected.delete(address);
   }
@@ -281,7 +305,8 @@ export function adminMismatch(plan, cfg) {
     const allowed = ['etag', 'bucket', 'name', 'id', 'versioning', 'role', 'member', 'condition', 'project', 'service',
       'metageneration', 'generation', 'enabled', 'labels', 'effective_labels', 'updated', 'time_created',
       'soft_delete_policy', 'lifecycle_rule', 'deletion_policy', 'state', 'disabled', 'description',
-      'mode', 'display_name', 'attestation_rules', 'inline_certificate_issuance_config', 'inline_trust_config'];
+      'mode', 'display_name', 'attestation_rules', 'inline_certificate_issuance_config', 'inline_trust_config',
+      'actor_providers', 'oidc', 'aws', 'saml', 'x509', 'attribute_mapping', 'attribute_condition'];
     const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
       .filter(k => !isDeepStrictEqual(before[k], after[k])).map(k => allowed.includes(k) ? k : 'otro');
     issues.add('relectura ' + address.split('[')[0] + ' ' + keys.join('/'));
