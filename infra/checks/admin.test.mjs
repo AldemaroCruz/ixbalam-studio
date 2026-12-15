@@ -243,3 +243,28 @@ test('Admin · los diagnósticos no copian datos ni direcciones del plan', () =>
   assert(summary.includes('fuera de contrato'));
   assert(!summary.includes(s.data.billing_account) && !summary.includes(s.data.admin_id));
 });
+
+test('Admin · discovery_uri ausente, nulo o vacío mantiene el emisor y la audiencia exactos', async () => {
+  for (const value of [null, '']) {
+    const s = setup();
+    s.edit = plan => {
+      for (const r of plan.resource_changes.filter(r => r.type === 'google_iam_workload_identity_pool_provider')) {
+        Object.assign(r.change.after.oidc[0], { discovery_uri: value, jwks_json: null });
+      }
+    };
+    await s.invoke('plan', auth());
+    await s.invoke('apply', auth());
+  }
+});
+
+test('Admin · impide sustituir discovery_uri, claves o audiencia en el plan real', async () => {
+  for (const field of ['discovery_uri', 'jwks_json', 'allowed_audiences']) {
+    const s = setup();
+    s.edit = plan => {
+      const provider = plan.resource_changes.find(r => r.type === 'google_iam_workload_identity_pool_provider');
+      provider.change.after.oidc[0][field] = field === 'allowed_audiences' ? [] : 'https://example.invalid';
+    };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert.equal(s.objects.size, 0);
+  }
+});
