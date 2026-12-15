@@ -5,10 +5,11 @@ import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
 import { storage, exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { adminMismatch } from './admin.mjs';
+import { prepareRecovery } from './recover-pools.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, prepareRecovery, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -43,6 +44,7 @@ export async function operate(env, event, io = live, stage = () => {}) {
 
   stage('destino aprobado');
   const cfg = configuration(req, env.IXBALAM_CONFIG, cfgLock, env.IXBALAM_TARGET_SHA256);
+  if (req.repair) assert(req.root === 'admin' && cfg.direct && !cfg.vars.verified_web);
   if (req.operation === 'seed') {
     assert(req.root === 'admin' && env.GITHUB_JOB === 'apply' && cfg.direct);
     await verify();
@@ -80,9 +82,12 @@ export async function operate(env, event, io = live, stage = () => {}) {
       tf.init(token, cfg);
       await verify();
       stage('generación del plan');
-      const bytes = tf.plan(cfg);
+      if (req.repair) stage('comprobación de los pools y de la generación de estado');
+      const recovery = req.repair ? await io.prepareRecovery(token, cfg) : null;
+      if (req.repair) assert(recovery);
+      const bytes = req.repair ? recovery.bytes : tf.plan(cfg);
       stage('política de cambios');
-      const actions = review(bytes);
+      const actions = req.repair ? recovery.actions : review(bytes);
       if (!actions.length) return 'Sin altas pendientes. No hay un plan para aplicar.';
       await verify();
       stage('almacenamiento privado');
@@ -103,9 +108,11 @@ export async function operate(env, event, io = live, stage = () => {}) {
     stage('backend de aplicación');
     tf.init(token, cfg);
     stage('segunda revisión del plan');
-    const actions = review(bytes);
+    const recovery = req.repair ? await io.prepareRecovery(token, cfg) : null;
+    if (req.repair) assert(recovery.bytes.equals(bytes));
+    const actions = req.repair ? recovery.actions : review(bytes);
     assert(actions.length);
-    if (req.root === 'admin' && !cfg.vars.verified_web) {
+    if (!req.repair && req.root === 'admin' && !cfg.vars.verified_web) {
       stage('permisos de federación de infraestructura');
       await io.checkPoolAccess(token, cfg, actions);
     }
@@ -115,6 +122,11 @@ export async function operate(env, event, io = live, stage = () => {}) {
     await store.reserve();
     // Una denegación o un error posterior a la reserva no libera el plan.
     await validate();
+    if (req.repair) {
+      stage('conciliación de las dos marcas de estado');
+      await recovery.execute(bytes, tf, validate);
+      return 'Marcas de estado conciliadas. Se requiere un plan administrativo nuevo.';
+    }
     stage('aplicación del binario reservado');
     tf.apply(bytes);
     return `Plan de ${req.root} aplicado para ${req.sha}.`;
@@ -136,7 +148,7 @@ if (import.meta.main) {
     if (reference) console.log(reference);
   } catch (error) {
     // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
-    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform|recover-pools)\.mjs:(\d+):\d+/);
     const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
     const stderr = error.stderr?.toString() ?? '';
     const denied = [

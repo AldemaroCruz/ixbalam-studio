@@ -26,11 +26,13 @@ export function request(env, event, checkout) {
   repository(event.repository);
   assert(event.repository.default_branch === 'main' && digits(env.GITHUB_RUN_ID));
   const input = event.inputs;
-  assert(Object.keys(input).every(k => ['operation', 'root', 'sha', 'plan_run', 'plan_attempt', 'generation', 'sha256'].includes(k)));
+  assert(Object.keys(input).every(k => ['operation', 'root', 'sha', 'plan_run', 'plan_attempt', 'generation', 'sha256', 'repair'].includes(k)));
   assert(Object.values(input).every(v => typeof v === 'string' && v.length <= 64));
   const { operation, root, sha, plan_run = '', plan_attempt = '', generation = '', sha256 = '' } = input;
   const admin = root === 'admin';
   const seed = operation === 'seed';
+  const repair = input.repair === 'pools-49444082195';
+  if (input.repair !== undefined) assert(admin && (input.repair === 'none' || (repair && !seed)));
   assert(env.GITHUB_WORKFLOW_REF === `${repo}/${admin ? adminWorkflow : workflow}@${ref}`);
   assert(['plan', 'apply'].includes(operation) || (admin && seed));
   if (admin) {
@@ -55,7 +57,7 @@ export function request(env, event, checkout) {
     assert(env.GITHUB_ACTOR === 'AldemaroCruz' && env.GITHUB_TRIGGERING_ACTOR === env.GITHUB_ACTOR);
   }
   if (root === 'activation') assert(env.IXBALAM_ACTIVATION_ENABLED === 'true');
-  return { operation, root, solo, sha, generation, sha256, run: env.GITHUB_RUN_ID,
+  return { operation, root, solo, sha, generation, sha256, ...(repair ? { repair } : {}), run: env.GITHUB_RUN_ID,
     planRun: plan_run || env.GITHUB_RUN_ID, attempt: '1', actor: env.GITHUB_ACTOR_ID };
 }
 

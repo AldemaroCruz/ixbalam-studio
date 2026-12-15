@@ -53,7 +53,8 @@ export function configuration(req, raw, lock, approvedTarget) {
 
 function binding(req, cfg) {
   return {
-    version: 2, solo: req.solo, sha: req.sha, root: req.root, planRun: req.planRun, attempt: req.attempt,
+    version: 2, ...(req.repair ? { repair: 'pools-49444082195' } : {}),
+    solo: req.solo, sha: req.sha, root: req.root, planRun: req.planRun, attempt: req.attempt,
     target: cfg.target, backend: cfg.backend, lock: cfg.lock, terraform
   };
 }
