@@ -268,3 +268,35 @@ test('Admin · impide sustituir discovery_uri, claves o audiencia en el plan rea
     assert.equal(s.objects.size, 0);
   }
 });
+
+function readback(p) {
+  const row = p.resource_changes.find(r => r.address === 'google_storage_bucket_iam_member.objects["apply_read"]');
+  const after = { ...row.change.after, etag: 'v2', bucket: 'b/' + row.change.after.bucket };
+  const before = { ...row.change.after, etag: 'v1' };
+  row.change = { actions: ['no-op'], before: structuredClone(after), after };
+  p.resource_drift = [{ ...row, change: { actions: ['update'], before, after: structuredClone(after) } }];
+  return row;
+}
+
+test('Admin · b/nombre y etag de la misma política solo con no-op del mismo miembro', async () => {
+  const s = setup();
+  s.edit = readback;
+  const ref = JSON.parse((await s.invoke('plan', auth())).split('IXBALAM_PLAN_REF=')[1]);
+  assert.equal(ref.actions.length, 35);
+  await s.invoke('apply', auth());
+  assert(s.objects.has('used'));
+});
+
+test('Admin · rechaza cambios de recursos, permisos, importación y actualización tras la lectura', async () => {
+  for (const edit of [
+    d => { d.before.member = 'ajeno'; }, d => { d.before.role = 'roles/owner'; },
+    d => { d.before.id = 'otra identidad'; }, d => { d.after.bucket += '-otro'; },
+    d => { d.before.condition = []; }, d => { d.importing = {}; },
+    (d, row) => { row.change.actions = ['update']; }, (d, row, p) => { p.resource_drift.push(p.resource_drift[0]); }
+  ]) {
+    const s = setup();
+    s.edit = p => { const row = readback(p); edit(p.resource_drift[0].change, row, p); };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert.equal(s.objects.size, 0);
+  }
+});
