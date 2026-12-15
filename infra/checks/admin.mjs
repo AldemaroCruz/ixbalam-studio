@@ -190,3 +190,35 @@ export function inspectAdmin(plan, cfg) {
   assert(!expected.size && (!created.length || plan.applyable));
   return created.sort();
 }
+
+// La salida se construye únicamente con claves del contrato revisado. Nunca
+// copiar direcciones, valores de Terraform, errores del proveedor ni entradas.
+export function adminMismatch(plan, cfg) {
+  const issues = new Set();
+  const resources = adminResources(cfg);
+  const rows = Array.isArray(plan.resource_changes) ? plan.resource_changes : [];
+  const known = value => value === false || (value && typeof value === 'object' && Object.values(value).every(known));
+  if (rows.some(row => !resources.has(row.address))) issues.add('recurso fuera de contrato');
+  for (const [address, fields] of resources) {
+    const matches = rows.filter(row => row.address === address);
+    if (matches.length !== 1) {
+      issues.add('inventario incompleto o repetido');
+      continue;
+    }
+    const c = matches[0].change;
+    const kind = address.replace(/^module\.[^.]+\./, '').split('.')[0];
+    for (const [key, expected] of Object.entries(fields)) {
+      if (!known(c.after_unknown?.[key] ?? false)) issues.add(kind + '.' + key + ' desconocido');
+      try { match(key, c.after?.[key], expected); }
+      catch { issues.add(kind + '.' + key + (c.after?.[key] == null ? ' ausente' : ' distinto')); }
+    }
+    if (kind === 'google_storage_bucket') {
+      try { validateBucket(address.split('.')[1], c.after); }
+      catch { issues.add(address + ' retención o ciclo de vida'); }
+    }
+    if (kind === 'google_project_iam_custom_role' && (c.after?.stage !== 'GA' || c.after?.deleted)) {
+      issues.add(kind + ' estado');
+    }
+  }
+  return [...issues].join(', ');
+}

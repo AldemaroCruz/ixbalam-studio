@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { adminResources } from './admin.mjs';
+import { adminMismatch, adminResources } from './admin.mjs';
 import { scenario } from './fixtures.mjs';
 import { configuration, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
@@ -213,4 +213,33 @@ test('Admin · seed verifica dueño, facturación y ausencia antes de las dos al
   assert.equal(buckets.get(cfg.plans_bucket).lifecycle.rule[0].condition.age, 1);
   await assert.rejects(create());
   assert.equal(checks, 2);
+});
+
+test('Admin · GitHub devuelve el nombre sin evaluar solo en apply omitido sin pasos', async () => {
+  const template = "${{ (((inputs.operation == 'seed') && 'Seed') || 'Apply') }} admin";
+  const s = setup();
+  await s.invoke('plan', auth());
+  const skipped = s.gh['/actions/runs/20/attempts/1/jobs'].jobs[2];
+  skipped.name = 'Apply ${{ inputs.root }}';
+  await assert.rejects(s.invoke('apply', auth()));
+  skipped.name = template;
+  skipped.steps = [{ conclusion: 'success' }];
+  await assert.rejects(s.invoke('apply', auth()));
+  assert(!s.objects.has('used'));
+  skipped.steps = [];
+  await s.invoke('apply', auth());
+  assert(s.objects.has('used'));
+});
+
+test('Admin · los diagnósticos no copian datos ni direcciones del plan', () => {
+  const s = setup();
+  const plan = s.adminPlan();
+  const cfg = config(s.data);
+  assert.equal(adminMismatch(plan, cfg), '');
+  plan.resource_changes[0].change.after.project = s.data.billing_account;
+  plan.resource_changes[1].address = s.data.admin_id;
+  const summary = adminMismatch(plan, cfg);
+  assert(summary.includes('google_project_service.project distinto'));
+  assert(summary.includes('fuera de contrato'));
+  assert(!summary.includes(s.data.billing_account) && !summary.includes(s.data.admin_id));
 });

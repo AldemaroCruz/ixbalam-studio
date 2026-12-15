@@ -34,7 +34,7 @@ function run(id, name, path, event, run_attempt) {
 function jobs(run, names, count) {
   return names.map((name, i) => ({
     id: run.id + i, name, run_id: run.id, run_attempt: run.run_attempt, head_branch: 'main',
-    head_sha: sha, workflow_name: run.name, status: 'completed', conclusion: i < count ? 'success' : 'skipped',
+    head_sha: sha, workflow_name: run.name, status: 'completed', steps: i < count ? [{ conclusion: 'success' }] : [], conclusion: i < count ? 'success' : 'skipped',
     check_run_url: `https://api.github.com/repos/${repo}/check-runs/${run.id + i}`
   }));
 }
