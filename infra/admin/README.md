@@ -51,6 +51,8 @@ Para el almacenamiento inicial, las rutas de bloqueo y estado son `ixbalam/terra
 
 ## Recursos y restricciones
 
+Para crear y releer los pools, comprobar también el permiso de lectura `iam.workloadIdentityPools.getAttestationRules`. El [proveedor fijado](https://github.com/hashicorp/terraform-provider-google/blob/v8.12.0/google/services/iambeta/resource_iam_workload_identity_pool.go#L586-L599) consulta las reglas aun sin haberlas configurado. Si se interrumpe el alta, comparar el inventario de IAM con el estado remoto. Una propuesta de reemplazo sigue bloqueada, incluso si Google informa que el pool está activo.
+
 - La raíz comprueba el ID y número de un proyecto administrativo exclusivo con prefijo `ixbalam-admin-`. Propone los buckets de estado de bootstrap y de planes en `US-CENTRAL1`, el primero versionado y el segundo con eliminación por antigüedad de un día. La ventana de aprobación del plan es de una hora.
 - Define una cuenta, un pool y un proveedor distintos para plan y apply. La confianza se limita al actor `25622607`, al propietario y repositorio numéricos, al emisor de GitHub, al SHA de main, al workflow manual de infraestructura, al primer intento, al entorno de cada operación, a su audiencia y a runners alojados por GitHub.
 - Los roles de GCS se asignan por bucket y por objeto. El acceso de lectura a metadatos y el listado del backend se limitan al bucket correspondiente. El primer init puede crear un estado vacío. La identidad de plan no tiene permiso para eliminar o sobrescribir el estado. El bloqueo se limita a `default.tflock`.

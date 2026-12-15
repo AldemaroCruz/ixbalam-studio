@@ -191,6 +191,23 @@ function bucketSnapshot(value, fields) {
   return rest;
 }
 
+// Una lectura fallida tras crear el pool puede dejar sin completar sus metadatos.
+// El identificador de Terraform y la configuración deben estar presentes desde el alta.
+export function checkPoolSnapshot(value, fields, partial = false) {
+  const { name, state, description, display_name, mode, ...rest } = value;
+  const id = `projects/${fields.project}/locations/global/workloadIdentityPools/${fields.workload_identity_pool_id}`;
+  assert.equal(rest.id, id);
+  for (const [field, expected] of Object.entries(fields)) assert.deepEqual(rest[field], expected);
+  const empty = x => x == null || x === '';
+  assert(empty(description) && empty(display_name) && (empty(mode) || mode === 'FEDERATION_ONLY'));
+  assert(name === id || (partial && empty(name)));
+  assert(state === 'ACTIVE' || (partial && empty(state)));
+  for (const k of ['attestation_rules', 'inline_certificate_issuance_config', 'inline_trust_config']) {
+    assert(rest[k] == null || (Array.isArray(rest[k]) && !rest[k].length));
+  }
+  return rest;
+}
+
 // Al agregar varios miembros, Google cambia el etag de la política compartida.
 // Esto compara la instantánea y la lectura. No habilita actualizaciones de Terraform.
 function verifyReadback(plan, expected) {
@@ -202,12 +219,14 @@ function verifyReadback(plan, expected) {
     seen.add(r.address);
     assert(r.mode === 'managed' && r.provider_name === row.provider_name && r.type === row.type);
     assert(['google_storage_bucket_iam_member', 'google_service_account_iam_member',
-      'google_project_iam_member', 'google_storage_bucket'].includes(r.type));
+      'google_project_iam_member', 'google_storage_bucket', 'google_iam_workload_identity_pool'].includes(r.type));
     assert(!r.previous_address && !r.deposed && !r.change.importing && !r.change.replace_paths?.length);
     assert.deepEqual(r.change.actions, ['update']);
     assert.deepEqual(row.change.actions, ['no-op']);
     assert.deepEqual(row.change.before, r.change.after);
-    if (r.type === 'google_storage_bucket') {
+    if (r.type === 'google_iam_workload_identity_pool') {
+      assert.deepEqual(checkPoolSnapshot(r.change.before, fields, true), checkPoolSnapshot(r.change.after, fields));
+    } else if (r.type === 'google_storage_bucket') {
       assert(['google_storage_bucket.state', 'google_storage_bucket.plans'].includes(r.address));
       assert.deepEqual(bucketSnapshot(r.change.before, fields), bucketSnapshot(r.change.after, fields));
       assert(Date.parse(r.change.before.updated) <= Date.parse(r.change.after.updated));
@@ -261,7 +280,8 @@ export function adminMismatch(plan, cfg) {
     const after = drift.change?.after ?? {};
     const allowed = ['etag', 'bucket', 'name', 'id', 'versioning', 'role', 'member', 'condition', 'project', 'service',
       'metageneration', 'generation', 'enabled', 'labels', 'effective_labels', 'updated', 'time_created',
-      'soft_delete_policy', 'lifecycle_rule', 'deletion_policy', 'state', 'disabled', 'description'];
+      'soft_delete_policy', 'lifecycle_rule', 'deletion_policy', 'state', 'disabled', 'description',
+      'mode', 'display_name', 'attestation_rules', 'inline_certificate_issuance_config', 'inline_trust_config'];
     const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
       .filter(k => !isDeepStrictEqual(before[k], after[k])).map(k => allowed.includes(k) ? k : 'otro');
     issues.add('relectura ' + address.split('[')[0] + ' ' + keys.join('/'));
@@ -276,6 +296,12 @@ export function adminMismatch(plan, cfg) {
     }
     const c = matches[0].change;
     const kind = address.replace(/^module\.[^.]+\./, '').split('.')[0];
+    if (kind === 'google_iam_workload_identity_pool' && matches[0].action_reason === 'replace_because_tainted') {
+      issues.add(address + ' marcado para reemplazo por alta incompleta');
+    }
+    if (!['no-op', 'create'].includes(c.actions?.[0]) || c.actions?.length !== 1) {
+      issues.add(kind + ' operación bloqueada');
+    }
     for (const [key, expected] of Object.entries(fields)) {
       if (!known(c.after_unknown?.[key] ?? false)) issues.add(kind + '.' + key + ' desconocido');
       try { match(key, c.after?.[key], expected); }

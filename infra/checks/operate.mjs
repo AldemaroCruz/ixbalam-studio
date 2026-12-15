@@ -145,7 +145,8 @@ if (import.meta.main) {
       'resourcemanager.projects.get', 'resourcemanager.projects.getIamPolicy', 'resourcemanager.projects.setIamPolicy',
       'serviceusage.services.enable', 'serviceusage.services.use', 'serviceusage.services.list',
       'iam.roles.get', 'iam.roles.create', 'iam.serviceAccounts.getIamPolicy', 'iam.serviceAccounts.setIamPolicy',
-      'iam.serviceAccounts.create', 'iam.workloadIdentityPools.create', 'iam.workloadIdentityPoolProviders.create'
+      'iam.serviceAccounts.create', 'iam.workloadIdentityPools.create', 'iam.workloadIdentityPoolProviders.create',
+      'iam.workloadIdentityPools.get', 'iam.workloadIdentityPools.getAttestationRules', 'iam.workloadIdentityPoolProviders.get'
     ].filter(permission => stderr.includes(permission));
     const hint = denied.length ? ' · Revisar ' + denied.join(', ') : '';
     console.error(`::error::Operación bloqueada en la etapa de ${stage}${where}${hint}. Revisá la evidencia privada.`);
