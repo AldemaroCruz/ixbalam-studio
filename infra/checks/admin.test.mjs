@@ -342,6 +342,43 @@ test('Admin · rechaza cambios de recursos, permisos, importación y actualizaci
   }
 });
 
+function providerRefresh(plan) {
+  const row = plan.resource_changes.find(r => r.type === 'google_iam_workload_identity_pool_provider');
+  const v = row.change.after;
+  const id = 'projects/' + v.project + '/locations/global/workloadIdentityPools/' + v.workload_identity_pool_id + '/providers/github';
+  const before = { ...v, name: id, id, state: 'ACTIVE', actor_providers: null };
+  const after = { ...structuredClone(before), actor_providers: [], aws: [], saml: [], x509: [] };
+  Object.assign(after.oidc[0], { jwks_json: '', discovery_uri: null });
+  row.change = { actions: ['no-op'], before: structuredClone(after), after };
+  plan.resource_drift = [{ ...row, change: { actions: ['update'], before, after: structuredClone(after) } }];
+  return row;
+}
+
+test('Admin · una lectura OIDC equivalente mantiene solo las doce altas web', async () => {
+  const s = setup(true);
+  s.edit = providerRefresh;
+  const ref = JSON.parse((await s.invoke('plan', auth())).split('IXBALAM_PLAN_REF=')[1]);
+  assert.equal(ref.actions.length, 12);
+  assert(ref.actions.every(x => x.startsWith('create module.hosting_access[0].')));
+  await s.invoke('apply', auth());
+  assert(s.objects.has('used'));
+});
+
+test('Admin · rechaza delegación, sustitución y cambios reales de confianza', async () => {
+  for (const edit of [
+    v => { v.actor_providers = ['otro']; }, v => { v.saml = [{}]; }, v => { v.oidc[0].jwks_json = '{}'; },
+    v => { v.oidc[0].allowed_audiences = []; }, v => { v.attribute_condition = 'true'; },
+    v => { v.attribute_mapping = {}; }, v => { v.disabled = true; }, v => { v.name += 'otro'; },
+    v => { v.id += 'otro'; }, v => { v.state = 'DELETED'; }, v => { v.extra = true; },
+    (_, row) => { row.change.actions = ['update']; }
+  ]) {
+    const s = setup(true);
+    s.edit = p => { const row = providerRefresh(p); edit(p.resource_drift[0].change.before, row); };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert.equal(s.objects.size, 0);
+  }
+});
+
 function bucketRefresh(plan) {
   const row = plan.resource_changes.find(r => r.address === 'google_storage_bucket.plans');
   const automatic = { 'goog-terraform-provisioned': 'true' };

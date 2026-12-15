@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { digits, digest } from './github.mjs';
-import { adminConfiguration, inspectAdmin } from './admin.mjs';
-import { activationPolicy, checkActivation } from './activation.mjs';
+import { adminConfiguration, inspectAdmin, providerSnapshot } from './admin.mjs';
+import { activationPolicy, checkActivation, condition, mapping } from './activation.mjs';
 import { inspectProject, inspectBucket } from './bootstrap.mjs';
 
 export const terraform = '1.17.3';
@@ -109,10 +109,35 @@ function allowed(root, c) {
       assert(a.workload_identity_pool_provider_id === 'ixbalam-live' && a.oidc.length === 1);
       assert(a.oidc[0].issuer_uri === 'https://token.actions.githubusercontent.com');
       assert([null, undefined, ''].includes(a.oidc[0].discovery_uri) && !a.oidc[0].jwks_json);
-      assert(!a.aws?.length && !a.saml?.length && !a.x509?.length);
+      assert(!a.aws?.length && !a.saml?.length && !a.x509?.length && !a.actor_providers?.length);
     });
   }
   return resources;
+}
+
+function checkProviderReadback(plan, cfg, root) {
+  assert(Array.isArray(plan.resource_drift) && plan.resource_drift.length === 1);
+  const [r] = plan.resource_drift;
+  const address = 'google_iam_workload_identity_pool_provider.github';
+  const row = plan.resource_changes.find(c => c.address === address);
+  assert(r.address === address && r.mode === 'managed' && !r.module_address && r.type === row.type);
+  assert(r.provider_name === row.provider_name && !r.previous_address && !r.deposed);
+  assert(!r.change.importing && !r.change.replace_paths?.length);
+  assert.deepEqual(r.change.actions, ['update']);
+  assert.deepEqual(row.change.before, r.change.after);
+  const fields = {
+    project: cfg.project_id, workload_identity_pool_id: 'ixbalam-gh',
+    workload_identity_pool_provider_id: 'ixbalam-live', disabled: true,
+    attribute_mapping: mapping, attribute_condition: condition,
+    oidc: [{ issuer_uri: 'https://token.actions.githubusercontent.com', allowed_audiences: [] }]
+  };
+  const snapshot = value => providerSnapshot(value, fields, cfg.project_number);
+  assert.deepEqual(snapshot(r.change.before), snapshot(r.change.after));
+  // checkActivation verifica por separado la única transición de disabled.
+  if (root === 'hosting') {
+    assert.deepEqual(row.change.actions, ['no-op']);
+    assert.deepEqual(row.change.before, row.change.after);
+  }
 }
 
 // Nunca publicar valores del plan, direcciones libres ni mensajes de los proveedores.
@@ -123,6 +148,8 @@ export function inspect(plan, root, cfg) {
     if (key === 'resource_drift' && root === 'admin' && key in plan) {
       // inspectAdmin exige equivalencia exacta y no-op del recurso en el plan.
       assert(Array.isArray(plan[key]));
+    } else if (key === 'resource_drift' && ['hosting', 'activation'].includes(root) && plan[key]?.length) {
+      checkProviderReadback(plan, cfg, root);
     } else if (key in plan) assert.deepEqual(plan[key], []);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(plan.variables).map(([k, v]) => [k, v.value])), cfg.vars);

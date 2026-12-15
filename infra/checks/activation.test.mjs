@@ -51,6 +51,29 @@ function transition(p) {
   add('google_project_iam_member.hosting[0]', { project, role, member: 'serviceAccount:' + account });
 }
 
+test('Activación · solo relee listas vacías del proveedor deshabilitado exacto', async () => {
+  for (const bad of [false, true]) {
+    const s = setup();
+    s.editPlan = p => {
+      transition(p);
+      const row = p.resource_changes[5];
+      const { before, after } = row.change;
+      const id = before.name.replace('/222/', '/' + before.project + '/');
+      for (const v of [before, after]) Object.assign(v, { id, state: 'ACTIVE', actor_providers: [] });
+      const prior = { ...structuredClone(before), actor_providers: bad ? ['otro'] : null };
+      p.resource_drift = [{ ...row, change: { actions: ['update'], before: prior, after: structuredClone(before) } }];
+    };
+    if (bad) {
+      await assert.rejects(s.invoke('plan', approval()));
+      assert.equal(s.objects.size, 0);
+    } else {
+      await s.invoke('plan', approval());
+      await s.invoke('apply', approval());
+      assert(s.objects.has('used'));
+    }
+  }
+});
+
 function setup(root = 'activation') {
   const s = scenario(root);
   const prod = '/environments/production';
