@@ -7,7 +7,7 @@ import { configuration, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
 import { exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { repo } from './github.mjs';
-import { inspectState, prepareRecovery } from './recover-pools.mjs';
+import { checkHistory } from './recover-pools.mjs';
 
 const admin = '.github/workflows/admin.yml';
 const actor = { id: 25622607 };
@@ -20,29 +20,9 @@ function auth(overrides = {}) {
 }
 const seed = () => auth({ GITHUB_JOB: 'apply', IXBALAM_SEED_ENABLED: 'true' });
 
-test('Admin · conciliación aislada con dos decisiones, reserva única y sin terraform apply', async () => {
-  const inputs = { repair: 'pools-49444082195' };
-  const opts = { ...auth(), inputs };
-  const s = setup();
-  await s.invoke('plan', opts);
-  await assert.rejects(s.invoke('apply', auth()));
-  assert(!s.objects.has('used'));
-  await s.invoke('apply', opts);
-  assert(s.trace.indexOf('recover') > s.trace.indexOf('create:used'));
-  assert(!s.trace.includes('plan') && !s.trace.includes('apply'));
-  await assert.rejects(s.invoke('apply', opts));
-  await assert.rejects(setup(true).invoke('plan', opts));
-  await assert.rejects(setup().invoke('seed', { ...seed(), inputs }));
-  await assert.rejects(setup().invoke('plan', { ...auth(), inputs: { repair: 'otro' } }));
-  const normal = setup();
-  await normal.invoke('plan', auth());
-  await assert.rejects(normal.invoke('apply', opts));
-  assert(!normal.objects.has('used'));
-});
-
-test('Admin · solo dos marcas del estado, sin dirección arbitraria ni otra generación', async () => {
+test('Admin · el historial solo admite las marcas, series y orden de entradas indexadas', () => {
   const cfg = config(setup().data);
-  const instances = ['plan', 'apply'].map(index_key => ({
+  const instances = ['apply', 'plan'].map(index_key => ({
     index_key, status: 'tainted', attributes: {
       ...adminResources(cfg).get(`google_iam_workload_identity_pool.infra["${index_key}"]`),
       id: 'projects/111/locations/global/workloadIdentityPools/ixbalam-infra-' + index_key
@@ -52,30 +32,24 @@ test('Admin · solo dos marcas del estado, sin dirección arbitraria ni otra gen
     mode: 'managed', name: 'infra', type: 'google_iam_workload_identity_pool',
     provider: 'provider["registry.terraform.io/hashicorp/google"]', instances
   }] };
-  inspectState(state, cfg, 0);
-  for (const edit of [
-    i => { i[0].index_key = 'release'; }, i => { i[0].attributes.disabled = true; },
-    i => { i[0].attributes.id += 'x'; }, i => { i[0].deposed = '1'; }, i => { i.pop(); },
-    i => { delete i[0].status; }
-  ]) {
-    const copy = structuredClone(state);
-    edit(copy.resources[0].instances);
-    assert.throws(() => inspectState(copy, cfg, 0));
+  const states = [structuredClone(state)];
+  for (const i of instances) {
+    delete i.status;
+    state.serial++;
+    states.push(structuredClone(state));
   }
-  delete instances[1].status;
-  inspectState(state, cfg, 1);
-  delete instances[0].status;
-  inspectState(state, cfg, 2);
-  let metadata = false;
-  await assert.rejects(prepareRecovery('mock', cfg, async url => {
-    if (url.endsWith('?fields=generation')) {
-      metadata = true;
-      return Response.json({ generation: '100' });
-    }
-    return Response.json(/infra-(plan|apply)$/.test(url) ?
-      { name: url.split('/v1/')[1], state: 'ACTIVE' } : {});
-  }));
-  assert(metadata);
+  assert(!checkHistory(states, cfg));
+  states[2].resources[0].instances.reverse();
+  assert(checkHistory(states, cfg));
+  for (const edit of [
+    x => { x.serial++; }, x => { x.lineage = 'n'; }, x => { x.resources.pop(); },
+    x => { x.resources[0].instances[0].attributes.disabled = true; },
+    x => { x.resources[0].instances[1].status = 'tainted'; }
+  ]) {
+    const copy = structuredClone(states);
+    edit(copy[2]);
+    assert.throws(() => checkHistory(copy, cfg));
+  }
 });
 function config(data) {
   return configuration({ operation: 'plan', root: 'admin' }, JSON.stringify(data), lockfile('admin'), targetHash(data));
