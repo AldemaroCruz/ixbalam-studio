@@ -206,6 +206,25 @@ export async function checkPoolAccess(token, cfg, actions, fetcher = fetch, wait
   throw new Error('Faltan permisos de creación o lectura de la federación de infraestructura.');
 }
 
+export async function checkAccountAccess(token, cfg, fetcher = fetch, wait = sleep) {
+  const project = cfg.project_id;
+  assert(/^ixbalam-studio(?:-[a-z0-9-]+)?$/.test(project) && typeof cfg.vars.enable_deploy === 'boolean');
+  const permissions = ['iam.serviceAccounts.get',
+    cfg.vars.enable_deploy ? 'iam.serviceAccounts.enable' : 'iam.serviceAccounts.disable'];
+  if (cfg.vars.enable_deploy) permissions.push('iam.serviceAccounts.getIamPolicy');
+  const url = 'https://iam.googleapis.com/v1/projects/' + project +
+    '/serviceAccounts/ixbalam-hosting@' + project + '.iam.gserviceaccount.com:testIamPermissions';
+  for (let attempt = 0; attempt < 7; attempt++) {
+    if (attempt) await wait(15_000);
+    const data = await (await http(fetcher, url, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ permissions })
+    })).json();
+    if (Array.isArray(data.permissions) && permissions.every(p => data.permissions.includes(p))) return;
+  }
+  throw new Error('No se verificó acceso a la cuenta de Hosting.');
+}
+
 async function verifyAdmin(token, cfg, fetcher) {
   const headers = { authorization: 'Bearer ' + token };
   const project = await (await http(fetcher,

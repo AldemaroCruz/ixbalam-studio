@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { digits, digest } from './github.mjs';
 import { adminConfiguration, inspectAdmin, providerSnapshot } from './admin.mjs';
 import { activationPolicy, checkActivation, condition, mapping } from './activation.mjs';
@@ -119,16 +120,25 @@ function allowed(root, c) {
   return resources;
 }
 
-function checkProviderReadback(plan, cfg, root) {
+function checkHostingReadback(plan, cfg, root) {
   assert(Array.isArray(plan.resource_drift) && plan.resource_drift.length === 1);
   const [r] = plan.resource_drift;
-  const address = 'google_iam_workload_identity_pool_provider.github';
+  const account = root === 'hosting' && r.address === 'google_service_account.release';
+  const address = account ? 'google_service_account.release' : 'google_iam_workload_identity_pool_provider.github';
   const row = plan.resource_changes.find(c => c.address === address);
   assert(r.address === address && r.mode === 'managed' && !r.module_address && r.type === row.type);
   assert(r.provider_name === row.provider_name && !r.previous_address && !r.deposed);
   assert(!r.change.importing && !r.change.replace_paths?.length);
   assert.deepEqual(r.change.actions, ['update']);
   assert.deepEqual(row.change.before, r.change.after);
+  if (account) {
+    // Un intento de desactivación interrumpido puede guardar el valor solicitado.
+    // Exigir que la corrección aislada restablezca exactamente esa instantánea.
+    assert.deepEqual(row.change.actions, ['update']);
+    assert(r.change.before.disabled === true && r.change.after.disabled === false);
+    assert.deepEqual(r.change.before, row.change.after);
+    return;
+  }
   const fields = {
     project: cfg.project_number, workload_identity_pool_id: 'ixbalam-gh',
     workload_identity_pool_provider_id: 'ixbalam-live', disabled: true,
@@ -153,7 +163,7 @@ export function inspect(plan, root, cfg) {
       // inspectAdmin exige equivalencia exacta y no-op del recurso en el plan.
       assert(Array.isArray(plan[key]));
     } else if (key === 'resource_drift' && ['hosting', 'activation'].includes(root) && plan[key]?.length) {
-      checkProviderReadback(plan, cfg, root);
+      checkHostingReadback(plan, cfg, root);
     } else if (key in plan) assert.deepEqual(plan[key], []);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(plan.variables).map(([k, v]) => [k, v.value])), cfg.vars);
@@ -210,4 +220,23 @@ export function inspect(plan, root, cfg) {
   if (activate) checkActivation(plan, cfg);
   if (summary.length) assert(plan.applyable);
   return summary.sort();
+}
+
+// Diagnóstico de campos conocidos sin imprimir direcciones libres ni valores.
+export function hostingMismatch(plan, cfg, root) {
+  const expected = allowed(root, cfg);
+  if (root === 'activation') activationPolicy(expected, cfg);
+  const safe = ['disabled', 'project', 'id', 'name', 'unique_id', 'email', 'member', 'role',
+    'description', 'state', 'attribute_condition', 'attribute_mapping', 'actor_providers',
+    'display_name', 'etag', 'oidc', 'labels', 'resources', 'timeouts', 'deletion_policy'];
+  const messages = new Set();
+  for (const row of [...(plan.resource_drift ?? []), ...(plan.resource_changes ?? [])]) {
+    if (!expected.has(row.address)) continue;
+    const { before, after } = row.change ?? {};
+    if (!before || !after || row.change.actions?.[0] === 'no-op') continue;
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter(k => !isDeepStrictEqual(before[k], after[k])).map(k => safe.includes(k) ? k : 'otro');
+    messages.add(row.address.split('[')[0] + ' ' + keys.join('/'));
+  }
+  return [...messages].join(', ');
 }
