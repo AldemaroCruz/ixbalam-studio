@@ -179,9 +179,21 @@ function normalizedMember(value, fields) {
   return rest;
 }
 
+function bucketSnapshot(value, fields) {
+  const { labels, updated, ...rest } = value;
+  for (const [field, expected] of Object.entries(fields)) match(field, value[field], expected);
+  // Ninguno de los dos buckets tiene etiquetas de usuario. El proveedor puede
+  // separar su única etiqueta automática de las declaradas en la configuración.
+  const automatic = { 'goog-terraform-provisioned': 'true' };
+  assert(labels == null || isDeepStrictEqual(labels, {}) || isDeepStrictEqual(labels, automatic));
+  assert.deepEqual(value.effective_labels, automatic);
+  assert(typeof updated === 'string' && Number.isFinite(Date.parse(updated)));
+  return rest;
+}
+
 // Al agregar varios miembros, Google cambia el etag de la política compartida.
 // Esto compara la instantánea y la lectura. No habilita actualizaciones de Terraform.
-function verifyMemberReadback(plan, expected) {
+function verifyReadback(plan, expected) {
   const seen = new Set();
   for (const r of plan.resource_drift ?? []) {
     const fields = expected.get(r.address);
@@ -190,18 +202,24 @@ function verifyMemberReadback(plan, expected) {
     seen.add(r.address);
     assert(r.mode === 'managed' && r.provider_name === row.provider_name && r.type === row.type);
     assert(['google_storage_bucket_iam_member', 'google_service_account_iam_member',
-      'google_project_iam_member'].includes(r.type));
+      'google_project_iam_member', 'google_storage_bucket'].includes(r.type));
     assert(!r.previous_address && !r.deposed && !r.change.importing && !r.change.replace_paths?.length);
     assert.deepEqual(r.change.actions, ['update']);
     assert.deepEqual(row.change.actions, ['no-op']);
     assert.deepEqual(row.change.before, r.change.after);
-    assert.deepEqual(normalizedMember(r.change.before, fields), normalizedMember(r.change.after, fields));
+    if (r.type === 'google_storage_bucket') {
+      assert(['google_storage_bucket.state', 'google_storage_bucket.plans'].includes(r.address));
+      assert.deepEqual(bucketSnapshot(r.change.before, fields), bucketSnapshot(r.change.after, fields));
+      assert(Date.parse(r.change.before.updated) <= Date.parse(r.change.after.updated));
+    } else {
+      assert.deepEqual(normalizedMember(r.change.before, fields), normalizedMember(r.change.after, fields));
+    }
   }
 }
 
 export function inspectAdmin(plan, cfg) {
   const expected = adminResources(cfg);
-  verifyMemberReadback(plan, expected);
+  verifyReadback(plan, expected);
   const created = [];
   for (const r of plan.resource_changes) {
     const { address, type, change: c } = r;
