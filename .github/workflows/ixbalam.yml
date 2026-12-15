@@ -204,6 +204,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HOSTING_TOKEN: ${{ steps.auth.outputs.access_token }}
+          RESUME_DRAFT: ${{ vars.FIREBASE_RESUME_DRAFT }}
         run: node ci/publish.mjs
       - name: Comprobar HTTPS, contenido y cabeceras de la versión publicada
         run: node ci/smoke.mjs
