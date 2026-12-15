@@ -37,6 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  IXBALAM_ADMIN_ENABLED: ${{ vars.IXBALAM_ADMIN_ENABLED }}
   IXBALAM_INFRA_ENABLED: ${{ vars.IXBALAM_INFRA_ENABLED }}
   IXBALAM_SOLO_OWNER: ${{ vars.IXBALAM_SOLO_OWNER }}
   IXBALAM_ACTIVATION_ENABLED: ${{ vars.IXBALAM_ACTIVATION_ENABLED }}
@@ -56,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$IXBALAM_INFRA_ENABLED" == true && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$IXBALAM_ADMIN_ENABLED" != true && "$IXBALAM_INFRA_ENABLED" == true && "$GITHUB_RUN_ATTEMPT" == 1 ]]
           [[ "$IXBALAM_TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
           [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]

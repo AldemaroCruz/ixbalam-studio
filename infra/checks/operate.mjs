@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
-import { storage, exchange } from './google.mjs';
+import { storage, exchange, seedStorage } from './google.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -42,6 +42,15 @@ export async function operate(env, event, io = live, stage = () => {}) {
 
   stage('destino aprobado');
   const cfg = configuration(req, env.IXBALAM_CONFIG, cfgLock, env.IXBALAM_TARGET_SHA256);
+  if (req.operation === 'seed') {
+    assert(req.root === 'admin' && env.GITHUB_JOB === 'apply' && cfg.direct);
+    await verify();
+    stage('identidad inicial');
+    const token = await io.exchange(env, cfg);
+    stage('almacenamiento previo de administración');
+    await io.seedStorage(token, cfg, verify);
+    return 'Almacenamiento inicial verificado. Cerrar la habilitación seed antes del plan.';
+  }
   const tf = io.workspace(directory, env.RUNNER_TEMP);
   try {
     stage('instalación verificada');

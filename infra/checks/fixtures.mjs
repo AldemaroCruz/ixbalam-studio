@@ -119,9 +119,11 @@ export function model(root, vars) {
 
 export function scenario(root = 'hosting') {
   const gh = gitData(root);
+  const admin = root === 'admin';
   const objects = new Map();
   const trace = [];
-  const data = { ...config, ...(root === 'bootstrap' ?
+  const data = admin ? { admin_id: config.admin_id, admin_number: '111', project_id: '', project_number: '',
+    billing_account: '000000-000000-000000' } : { ...config, ...(root === 'bootstrap' ?
     { billing_account: '000000-000000-000000', state_location: 'US-CENTRAL1', folder_id: '' } : { project_number: '222' }) };
   const bytes = Buffer.from('simulación de plan');
   const settings = { gh, trace, data, objects, time: now, checkout: sha, bytes };
@@ -144,6 +146,9 @@ export function scenario(root = 'hosting') {
   async function cloud(input, opts) {
     const { pathname, searchParams: q } = new URL(input);
     if (settings.cloudError) return new Response('', { status: settings.cloudError });
+    if (pathname.endsWith('/billingInfo')) return Response.json({
+      projectId: config.admin_id, billingAccountName: 'billingAccounts/' + data.billing_account, billingEnabled: true });
+    const plansBucket = admin ? 'ixbalam-seed-plans-111' : config.plans_bucket;
     if (pathname.startsWith('/v3/projects/')) return Response.json({
       name: pathname.slice(4), projectId: pathname.endsWith('/111') ? config.admin_id : config.project_id, state: 'ACTIVE'
     });
@@ -154,7 +159,7 @@ export function scenario(root = 'hosting') {
       const key = name.slice(path.length);
       trace.push('create:' + key);
       if (objects.has(key)) return new Response('', { status: 412 });
-      const meta = { name, bucket: config.plans_bucket, timeCreated: new Date(settings.time).toISOString(),
+      const meta = { name, bucket: plansBucket, timeCreated: new Date(settings.time).toISOString(),
         generation: String(100 + objects.size), size: String(opts.body.length) };
       objects.set(key, { meta, bytes: Buffer.from(opts.body) });
       if (key === 'used') settings.afterReserve?.();
@@ -171,11 +176,13 @@ export function scenario(root = 'hosting') {
       return new Response(obj.bytes, { headers: { 'x-goog-generation': obj.meta.generation } });
     }
     const name = pathname.split('/').at(-1);
-    assert([config.plans_bucket, root !== 'bootstrap' ? 'ixbalam-tf-222' : config.admin_bucket].includes(name));
+    const buckets = admin ? [plansBucket, 'ixbalam-seed-tf-111', 'ixbalam-tf-222'] :
+      [plansBucket, root !== 'bootstrap' ? 'ixbalam-tf-222' : config.admin_bucket];
+    assert(buckets.includes(name));
     return Response.json({
       name, location: 'US-CENTRAL1', projectNumber: name === 'ixbalam-tf-222' ? '222' : '111',
       iamConfiguration: { uniformBucketLevelAccess: { enabled: true }, publicAccessPrevention: 'enforced' },
-      versioning: { enabled: name !== config.plans_bucket }, lifecycle: { rule: [{ action: { type: 'Delete' }, condition: { age: 1 } }] },
+      versioning: { enabled: name !== plansBucket }, lifecycle: { rule: [{ action: { type: 'Delete' }, condition: { age: 1 } }] },
       ...settings.bucketOverrides
     });
   }
@@ -192,22 +199,25 @@ export function scenario(root = 'hosting') {
     const io = {
       get: () => get, now: () => settings.time, checkout: () => settings.checkout, lockfile,
       exchange: async (_, cfg) => {
-        assert(trace.includes('/branches/main') && trace.includes('install'));
-        assert(cfg.account.startsWith('ixbalam-infra-' + operation + '@'));
+        assert(trace.includes('/branches/main') && (operation === 'seed' ? !trace.includes('install') : trace.includes('install')));
+        if (admin) assert(cfg.direct === true && !cfg.account);
+        else assert(cfg.account.startsWith('ixbalam-infra-' + operation + '@'));
         trace.push('exchange');
         return 'mock';
       },
+      seedStorage: async () => { trace.push('seed'); },
       storage: (...args) => storage(...args, cloud),
       workspace: directory => ({
         install() { trace.push('install'); settings.afterInstall?.(); },
         init(token, cfg) {
           assert.equal(directory, root === 'activation' ? 'hosting' : root);
           assert.equal(cfg.backend.prefix, 'ixbalam/terraform/' + directory);
-          if (root !== 'bootstrap') assert.equal(cfg.vars.enable_deploy, root === 'activation');
+          if (!admin && root !== 'bootstrap') assert.equal(cfg.vars.enable_deploy, root === 'activation');
           trace.push('init'); settings.afterInit?.(); },
         show(binary) {
           trace.push('show');
           assert(binary.equals(bytes));
+          if (admin) return settings.adminPlan();
           const vars = root === 'bootstrap'
             ? { project_id: data.project_id, billing_account: data.billing_account, state_location: data.state_location, folder_id: null }
             : { project_id: data.project_id, enable_deploy: false };

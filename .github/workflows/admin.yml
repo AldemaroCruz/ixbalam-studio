@@ -1,0 +1,140 @@
+name: Ixbalam Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operación
+        type: choice
+        required: true
+        options: [plan, apply, seed]
+      root:
+        description: Raíz administrativa (seed solo prepara el almacenamiento inicial)
+        type: choice
+        required: true
+        options: [admin]
+      sha:
+        description: SHA completo vigente de main
+        type: string
+        required: true
+      plan_run:
+        description: ID del run de plan (solo apply)
+        type: string
+      plan_attempt:
+        description: Intento del plan (solo apply)
+        type: string
+      generation:
+        description: Generación GCS del binario (solo apply)
+        type: string
+      sha256:
+        description: SHA-256 del plan revisado (solo apply)
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ixbalam-terraform-admin
+  cancel-in-progress: false
+
+env:
+  IXBALAM_INFRA_ENABLED: ${{ vars.IXBALAM_INFRA_ENABLED }}
+  IXBALAM_SOLO_OWNER: ${{ vars.IXBALAM_SOLO_OWNER }}
+  IXBALAM_ACTIVATION_ENABLED: ${{ vars.IXBALAM_ACTIVATION_ENABLED }}
+  IXBALAM_ADMIN_ENABLED: ${{ vars.IXBALAM_ADMIN_ENABLED }}
+  IXBALAM_SEED_ENABLED: ${{ vars.IXBALAM_SEED_ENABLED }}
+  IXBALAM_TARGET_SHA256: ${{ vars.IXBALAM_ADMIN_SHA256 }}
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Rechazar solicitudes deshabilitadas o de otro origen antes del checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$IXBALAM_ADMIN_ENABLED" == true && "$IXBALAM_SOLO_OWNER" == 25622607 ]]
+          [[ "$IXBALAM_INFRA_ENABLED" != true && "$IXBALAM_ACTIVATION_ENABLED" != true ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_ACTOR_ID" == 25622607 ]]
+          [[ "$IXBALAM_TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REPOSITORY_ID" == 1496864160 && "$GITHUB_REPOSITORY_OWNER_ID" == 25622607 ]]
+          [[ "$GITHUB_WORKFLOW_REF" == AldemaroCruz/ixbalam-studio/.github/workflows/admin.yml@refs/heads/main ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificar origen, CI, protecciones y entorno sin OIDC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node infra/checks/operate.mjs
+
+  plan:
+    name: Plan ${{ inputs.root }}
+    needs: preflight
+    if: >-
+      success() && needs.preflight.result == 'success' &&
+      inputs.operation == 'plan' && github.run_attempt == 1 &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    environment: admin-plan
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Generar el plan privado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IXBALAM_CONFIG: ${{ secrets.IXBALAM_ADMIN_CONFIG }}
+        run: node infra/checks/operate.mjs
+
+  apply:
+    name: ${{ inputs.operation == 'seed' && 'Seed' || 'Apply' }} admin
+    needs: preflight
+    if: >-
+      success() && needs.preflight.result == 'success' &&
+      (inputs.operation == 'apply' || inputs.operation == 'seed') && github.run_attempt == 1 &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    environment: admin-apply
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Aplicar el plan verificado o preparar explícitamente los dos buckets iniciales
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IXBALAM_CONFIG: ${{ secrets.IXBALAM_ADMIN_CONFIG }}
+        run: node infra/checks/operate.mjs

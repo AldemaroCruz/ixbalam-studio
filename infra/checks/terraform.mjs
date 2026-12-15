@@ -6,6 +6,7 @@ import { hash, terraform } from './plan.mjs';
 
 const checksum = 'c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510';
 const locks = {
+  admin: 'eed49f8986ec77bed909ea4f64304bb38e66168f62d259d316699d2dfc852390',
   bootstrap: 'eed49f8986ec77bed909ea4f64304bb38e66168f62d259d316699d2dfc852390',
   hosting: '2e14413bbceba4119c113fcce15acfe7bac962a56986474974fe0a53d490e5ba'
 };

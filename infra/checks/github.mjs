@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 export const repo = 'AldemaroCruz/ixbalam-studio';
 const endpoint = `https://api.github.com/repos/${repo}`;
 const workflow = '.github/workflows/infra.yml';
+const adminWorkflow = '.github/workflows/admin.yml';
 const ci = '.github/workflows/ixbalam.yml';
 const ref = 'refs/heads/main';
 const gate = 'Security Gate';
@@ -17,26 +18,36 @@ function repository(r) {
 }
 
 export function request(env, event, checkout) {
-  assert(env.IXBALAM_INFRA_ENABLED === 'true' && env.GITHUB_ACTIONS === 'true');
+  assert(env.GITHUB_ACTIONS === 'true');
   assert(env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_RUN_ATTEMPT === '1');
   assert(env.RUNNER_ENVIRONMENT === 'github-hosted' && env.GITHUB_REPOSITORY === repo);
   assert(env.GITHUB_REPOSITORY_ID === String(repoId) && env.GITHUB_REPOSITORY_OWNER_ID === String(ownerId));
   assert(env.GITHUB_REF === ref && env.GITHUB_REF_TYPE === 'branch' && [ref, 'main'].includes(event.ref));
-  assert(env.GITHUB_WORKFLOW_REF === `${repo}/${workflow}@${ref}`);
   repository(event.repository);
   assert(event.repository.default_branch === 'main' && digits(env.GITHUB_RUN_ID));
   const input = event.inputs;
   assert(Object.keys(input).every(k => ['operation', 'root', 'sha', 'plan_run', 'plan_attempt', 'generation', 'sha256'].includes(k)));
   assert(Object.values(input).every(v => typeof v === 'string' && v.length <= 64));
   const { operation, root, sha, plan_run = '', plan_attempt = '', generation = '', sha256 = '' } = input;
-  assert(['plan', 'apply'].includes(operation) && ['bootstrap', 'hosting', 'activation'].includes(root));
+  const admin = root === 'admin';
+  const seed = operation === 'seed';
+  assert(env.GITHUB_WORKFLOW_REF === `${repo}/${admin ? adminWorkflow : workflow}@${ref}`);
+  assert(['plan', 'apply'].includes(operation) || (admin && seed));
+  if (admin) {
+    assert(env.IXBALAM_ADMIN_ENABLED === 'true' && env.IXBALAM_SOLO_OWNER === String(ownerId));
+    assert(env.IXBALAM_INFRA_ENABLED !== 'true' && env.IXBALAM_ACTIVATION_ENABLED !== 'true');
+    assert((env.IXBALAM_SEED_ENABLED === 'true') === seed);
+  } else {
+    assert(env.IXBALAM_INFRA_ENABLED === 'true' && env.IXBALAM_ADMIN_ENABLED !== 'true');
+    assert(['bootstrap', 'hosting', 'activation'].includes(root));
+  }
   assert(/^[a-f0-9]{40}$/.test(sha) && sha === env.GITHUB_SHA && sha === env.GITHUB_WORKFLOW_SHA && sha === checkout);
-  if (operation === 'plan') assert([plan_run, plan_attempt, generation, sha256].every(v => v === ''));
+  if (operation !== 'apply') assert([plan_run, plan_attempt, generation, sha256].every(v => v === ''));
   else {
     assert(digits(plan_run) && id(Number(plan_run)) && plan_run !== env.GITHUB_RUN_ID);
     assert(plan_attempt === '1' && digits(generation) && digest(sha256));
   }
-  assert(env.GITHUB_JOB === 'preflight' || env.GITHUB_JOB === operation);
+  assert(env.GITHUB_JOB === 'preflight' || env.GITHUB_JOB === (seed ? 'apply' : operation));
   const solo = env.IXBALAM_SOLO_OWNER || '';
   assert(solo === '' || solo === String(ownerId));
   if (solo) {
@@ -100,11 +111,15 @@ export function checkPush({ sha, runs, run, jobs, check, branch, rules }) {
 }
 
 export function checkEnvironment(name, env, policies, solo = '') {
-  assert(['production', 'infra-plan', 'infra-apply'].includes(name) && env.name === name && id(env.id));
+  assert(['production', 'infra-plan', 'infra-apply', 'admin-plan', 'admin-apply'].includes(name) && env.name === name && id(env.id));
   assert(env.can_admins_bypass === false);
   assert(env.deployment_branch_policy.custom_branch_policies === true);
   assert(env.deployment_branch_policy.protected_branches === false);
   assert(policies.length === 1 && policies[0].type === 'branch' && policies[0].name === 'main');
+  if (name.startsWith('admin-')) {
+    assert(solo === String(ownerId) && !env.protection_rules.some(r => r.type === 'required_reviewers'));
+    return [];
+  }
   if (name === 'infra-apply') {
     const required = env.protection_rules.filter(r => r.type === 'required_reviewers');
     if (solo) {
@@ -161,10 +176,12 @@ async function pages(get, path, key) {
 async function planOrigin(get, req) {
   const path = `/actions/runs/${req.planRun}`;
   const run = await get(path);
-  const definition = await get('/actions/workflows/infra.yml');
-  origin(run, workflow, 'workflow_dispatch', req.sha);
-  assert(definition.id === run.workflow_id && definition.path === workflow && definition.state === 'active');
-  assert(String(run.id) === req.planRun && run.run_attempt === 1 && run.name === 'Ixbalam Terraform');
+  const admin = req.root === 'admin';
+  const source = admin ? adminWorkflow : workflow;
+  const definition = await get('/actions/workflows/' + source.split('/').at(-1));
+  origin(run, source, 'workflow_dispatch', req.sha);
+  assert(definition.id === run.workflow_id && definition.path === source && definition.state === 'active');
+  assert(String(run.id) === req.planRun && run.run_attempt === 1 && run.name === (admin ? 'Ixbalam Admin' : 'Ixbalam Terraform'));
   if (req.solo) {
     assert(req.solo === String(ownerId) && req.actor === req.solo);
     assert(run.actor?.id === ownerId && run.triggering_actor?.id === ownerId);
@@ -182,7 +199,7 @@ export async function verifyGitHub(get, req, privileged) {
   const live = await get('');
   repository(live);
   assert(live.default_branch === 'main');
-  const name = 'infra-' + req.operation;
+  const name = (req.root === 'admin' ? 'admin-' : 'infra-') + (req.operation === 'seed' ? 'apply' : req.operation);
   const envPath = '/environments/' + name;
   const env = await get(envPath);
   const policies = await pages(get, envPath + '/deployment-branch-policies', 'branch_policies');
