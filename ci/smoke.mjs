@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { bundle, checkMime, siteId } from './site.mjs';
 
+// web.app impone HSTS en el borde. Solo esta política exacta es equivalente
+// al mínimo local con plazo mayor, cobertura de subdominios y precarga.
+const webAppHsts = 'max-age=31556926; includeSubDomains; preload';
+
 // Este paso no recibe ni envía credenciales de Google.
 export async function smoke(site, input, transport = fetch) {
   const origin = 'https://' + siteId(site) + '.web.app';
@@ -13,8 +17,10 @@ export async function smoke(site, input, transport = fetch) {
     assert.ok(actual.equals(expected), 'Contenido distinto en ' + path);
     checkMime(file, response.headers.get('content-type'));
     for (const [key, value] of Object.entries(input.config.headers[0].headers)) {
-      if (key === 'cache-control') continue;
-      assert.equal(response.headers.get(key), value, path + ' · ' + key);
+      const actualHeader = response.headers.get(key);
+      if (key === 'strict-transport-security' && value === 'max-age=31536000' &&
+          actualHeader === webAppHsts) continue;
+      assert.equal(actualHeader, value, path + ' · ' + key);
     }
   }
   return origin;
