@@ -39,7 +39,9 @@ locals {
     "https://iam.googleapis.com/projects/${var.admin_number}/locations/global/workloadIdentityPools/ixbalam-infra-${op}/providers/github"
   }
   subjects = { for op in local.owners : op => "1496864160:infra-${op}" }
-  members  = { for op in local.owners : op => "serviceAccount:${google_service_account.infra[op].email}" }
+  # Los principales deben poder revisarse en el plan antes de crear las cuentas.
+  emails  = { for op in local.owners : op => "ixbalam-infra-${op}@${local.project}.iam.gserviceaccount.com" }
+  members = { for op in local.owners : op => "serviceAccount:${local.emails[op]}" }
 }
 
 resource "google_project_service" "admin" {
@@ -87,6 +89,7 @@ resource "google_service_account" "infra" {
   for_each   = local.owners
   project    = local.project
   account_id = "ixbalam-infra-${each.key}"
+  disabled   = false
   depends_on = [google_project_service.admin]
 }
 
@@ -94,6 +97,7 @@ resource "google_iam_workload_identity_pool" "infra" {
   for_each                  = local.owners
   project                   = local.project
   workload_identity_pool_id = "ixbalam-infra-${each.key}"
+  disabled                  = false
   depends_on                = [google_project_service.admin]
 }
 
@@ -102,6 +106,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   project                            = local.project
   workload_identity_pool_id          = google_iam_workload_identity_pool.infra[each.key].workload_identity_pool_id
   workload_identity_pool_provider_id = "github"
+  disabled                           = false
   attribute_mapping = {
     "google.subject"          = "assertion.repository_id + ':' + assertion.environment"
     "attribute.repository_id" = "assertion.repository_id"
@@ -130,10 +135,10 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 
 resource "google_service_account_iam_member" "federated" {
   for_each           = local.owners
-  service_account_id = google_service_account.infra[each.key].name
+  service_account_id = "projects/${local.project}/serviceAccounts/${local.emails[each.key]}"
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.infra[each.key].name}/subject/${local.subjects[each.key]}"
-  depends_on         = [google_iam_workload_identity_pool_provider.github]
+  member             = "principal://iam.googleapis.com/projects/${var.admin_number}/locations/global/workloadIdentityPools/ixbalam-infra-${each.key}/subject/${local.subjects[each.key]}"
+  depends_on         = [google_iam_workload_identity_pool_provider.github, google_service_account.infra]
 }
 
 module "bootstrap_access" {
@@ -142,5 +147,5 @@ module "bootstrap_access" {
   bucket     = google_storage_bucket.state.name
   root       = "bootstrap"
   members    = local.members
-  depends_on = [google_project_service.admin]
+  depends_on = [google_project_service.admin, google_service_account.infra]
 }

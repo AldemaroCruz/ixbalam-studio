@@ -2,7 +2,7 @@
 
 **Estado inicial desactivado.** [Ixbalam Terraform](../.github/workflows/infra.yml) solo admite solicitudes manuales. El PR y los pushes a `main` ejecutan las pruebas de [Ixbalam Studio](../.github/workflows/ixbalam.yml). El merge no autoriza operaciones.
 
-Quedan pendientes de confirmación las identidades WIF administrativas, el bucket remoto inicial y el almacén privado de planes. La [raíz administrativa](admin/README.md) se valida en CI sin habilitar su ejecución real. Verificar la autorización del destino, la facturación, los entornos y la modalidad de revisión antes de operar. Si falta un requisito, mantener el flujo bloqueado. Ninguna prueba simulada demuestra los permisos en Google.
+Quedan pendientes de confirmación las identidades WIF administrativas, el bucket remoto inicial y el almacén privado de planes. La [raíz administrativa](admin/README.md) requiere una primera confianza externa y su propio workflow manual. Su ventana y la de este flujo son excluyentes. Verificar la autorización del destino, la facturación, los entornos y la modalidad de revisión antes de operar. Si falta un requisito, mantener el flujo bloqueado. Ninguna prueba simulada demuestra los permisos en Google.
 
 ## Límites del alta
 

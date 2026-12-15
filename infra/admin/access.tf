@@ -25,10 +25,11 @@ resource "google_project_iam_custom_role" "plans" {
 }
 
 resource "google_storage_bucket_iam_member" "objects" {
-  for_each = local.paths
-  bucket   = google_storage_bucket.plans.name
-  member   = local.members[each.value.op]
-  role     = google_project_iam_custom_role.plans[each.value.role].name
+  for_each   = local.paths
+  bucket     = google_storage_bucket.plans.name
+  member     = local.members[each.value.op]
+  role       = "projects/${local.project}/roles/${google_project_iam_custom_role.plans[each.value.role].role_id}"
+  depends_on = [google_service_account.infra]
   condition {
     title = "ixbalam_${each.key}"
     expression = join(" && ", [
@@ -39,10 +40,11 @@ resource "google_storage_bucket_iam_member" "objects" {
 }
 
 resource "google_storage_bucket_iam_member" "metadata" {
-  for_each = local.owners
-  bucket   = google_storage_bucket.plans.name
-  member   = local.members[each.key]
-  role     = google_project_iam_custom_role.plans["metadata"].name
+  for_each   = local.owners
+  bucket     = google_storage_bucket.plans.name
+  member     = local.members[each.key]
+  role       = "projects/${local.project}/roles/${google_project_iam_custom_role.plans["metadata"].role_id}"
+  depends_on = [google_service_account.infra]
 }
 
 # Tras comprobar el proyecto web y su bucket, la misma identidad de arranque
@@ -72,10 +74,11 @@ data "google_project" "web" {
 }
 
 module "hosting_access" {
-  count   = var.verified_web == null ? 0 : 1
-  source  = "./state-access"
-  project = data.google_project.web[0].project_id
-  bucket  = "ixbalam-tf-${var.verified_web.number}"
-  root    = "hosting"
-  members = local.members
+  count      = var.verified_web == null ? 0 : 1
+  source     = "./state-access"
+  project    = data.google_project.web[0].project_id
+  bucket     = "ixbalam-tf-${var.verified_web.number}"
+  root       = "hosting"
+  members    = local.members
+  depends_on = [google_service_account.infra]
 }

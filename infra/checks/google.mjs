@@ -34,13 +34,19 @@ export async function exchange(env, cfg, fetcher = fetch) {
     subjectTokenType: 'urn:ietf:params:oauth:token-type:jwt', subjectToken: oidc.value
   });
   assert(typeof sts.access_token === 'string' && sts.access_token);
+  // La confianza inicial es un principal WIF directo sin suplantación.
+  if (cfg.direct === true) {
+    assert(cfg.provider === `projects/${cfg.admin_number}/locations/global/workloadIdentityPools/ixbalam-seed/providers/github`);
+    assert(!cfg.account && sts.token_type === 'Bearer' && sts.expires_in > 0 && sts.expires_in <= 3600);
+    return sts.access_token;
+  }
   const service = await post(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${cfg.account}:generateAccessToken`,
     { scope: [scope], lifetime: '1800s' }, { authorization: 'Bearer ' + sts.access_token });
   assert(typeof service.accessToken === 'string' && service.accessToken);
   return service.accessToken;
 }
 
-function checkBucket(b, name, owner, plans) {
+export function checkBucket(b, name, owner, plans) {
   assert(b.name === name && b.projectNumber === owner);
   assert(b.location === 'US-CENTRAL1');
   assert(b.iamConfiguration.uniformBucketLevelAccess.enabled === true);
@@ -66,7 +72,14 @@ export function storage(token, cfg, req, fetcher = fetch) {
       assert(p.name === 'projects/' + number && p.projectId === name && p.state === 'ACTIVE');
     };
     await project(admin_id, admin_number);
-    if (req.root !== 'bootstrap') await project(cfg.project_id, cfg.project_number);
+    if (req.root === 'admin') {
+      await verifyAdmin(token, cfg, fetcher);
+      if (cfg.project_number) {
+        await project(cfg.project_id, cfg.project_number);
+        const name = 'ixbalam-tf-' + cfg.project_number;
+        checkBucket(await (await get(api + '/storage/v1/b/' + name)).json(), name, cfg.project_number, false);
+      }
+    } else if (req.root !== 'bootstrap') await project(cfg.project_id, cfg.project_number);
     checkBucket(await (await get(api + bucket)).json(), plans_bucket, admin_number, true);
     const state = await (await get(api + '/storage/v1/b/' + backend.bucket)).json();
     checkBucket(state, backend.bucket, stateOwner, false);
@@ -120,4 +133,50 @@ export function storage(token, cfg, req, fetcher = fetch) {
     // El único intento que recibe HTTP 200 puede llegar a terraform apply.
     reserve: () => create('used', Buffer.from(req.run))
   };
+}
+
+async function verifyAdmin(token, cfg, fetcher) {
+  const headers = { authorization: 'Bearer ' + token };
+  const project = await (await http(fetcher,
+    'https://cloudresourcemanager.googleapis.com/v3/projects/' + cfg.admin_number, { headers })).json();
+  assert(project.name === 'projects/' + cfg.admin_number && project.projectId === cfg.admin_id && project.state === 'ACTIVE');
+  const billing = await (await http(fetcher,
+    'https://cloudbilling.googleapis.com/v1/projects/' + cfg.admin_id + '/billingInfo', { headers })).json();
+  assert(billing.projectId === cfg.admin_id && billing.billingEnabled === true);
+  assert(billing.billingAccountName === 'billingAccounts/' + cfg.billing_account);
+}
+
+// Solo el arranque explícito de los dos almacenes previos a Terraform. Sin PATCH,
+// borrado, adopción de buckets ni reintentos automáticos ante una respuesta incierta.
+export async function seedStorage(token, cfg, verify, fetcher = fetch) {
+  assert(cfg.direct && !cfg.project_number && !cfg.project_id);
+  const headers = { authorization: 'Bearer ' + token };
+  const url = 'https://storage.googleapis.com/storage/v1/b';
+  const names = ['ixbalam-seed-tf-' + cfg.admin_number, 'ixbalam-seed-plans-' + cfg.admin_number];
+  assert.deepEqual([cfg.backend.bucket, cfg.plans_bucket], names);
+  const path = name => url + '/' + name;
+  await verifyAdmin(token, cfg, fetcher);
+  for (const name of names) {
+    const result = await fetcher(path(name), {
+      headers, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30_000)
+    });
+    assert(result.status === 404);
+  }
+  for (const [index, name] of names.entries()) {
+    const plans = index === 1;
+    const body = {
+      name, location: 'US-CENTRAL1', storageClass: 'STANDARD',
+      iamConfiguration: { uniformBucketLevelAccess: { enabled: true }, publicAccessPrevention: 'enforced' },
+      versioning: { enabled: !plans },
+      ...(plans ? { softDeletePolicy: { retentionDurationSeconds: '0' },
+        lifecycle: { rule: [{ action: { type: 'Delete' }, condition: { age: 1 } }] } } : {})
+    };
+    await verify();
+    await verifyAdmin(token, cfg, fetcher);
+    await http(fetcher, url + '?project=' + cfg.admin_id, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const bucket = await (await http(fetcher, path(name), { headers })).json();
+    checkBucket(bucket, name, cfg.admin_number, plans);
+  }
 }

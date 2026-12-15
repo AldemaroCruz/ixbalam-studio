@@ -44,21 +44,21 @@ resource "google_project_iam_member" "project" {
   for_each = var.members
   project  = var.project
   member   = each.value
-  role     = google_project_iam_custom_role.state["project"].name
+  role     = "projects/${var.project}/roles/${google_project_iam_custom_role.state["project"].role_id}"
 }
 
 resource "google_storage_bucket_iam_member" "metadata" {
   for_each = var.members
   bucket   = var.bucket
   member   = each.value
-  role     = google_project_iam_custom_role.state["metadata"].name
+  role     = "projects/${var.project}/roles/${google_project_iam_custom_role.state["metadata"].role_id}"
 }
 
 resource "google_storage_bucket_iam_member" "state" {
   for_each = local.objects
   bucket   = var.bucket
   member   = var.members[each.value.op]
-  role     = google_project_iam_custom_role.state[each.value.role].name
+  role     = "projects/${var.project}/roles/${google_project_iam_custom_role.state[each.value.role].role_id}"
   condition {
     title      = "ixbalam_${var.root}_${each.key}"
     expression = "resource.name == '${local.base}${each.value.suffix}'"

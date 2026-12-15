@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { digits, digest } from './github.mjs';
+import { adminConfiguration, inspectAdmin } from './admin.mjs';
 import { activationPolicy, checkActivation } from './activation.mjs';
 
 export const terraform = '1.17.3';
@@ -13,6 +14,11 @@ export function targetHash(config) {
 
 export function configuration(req, raw, lock, approvedTarget) {
   const c = JSON.parse(raw);
+  if (req.root === 'admin') {
+    const target = targetHash(c);
+    assert.equal(target, approvedTarget);
+    return adminConfiguration(c, lock, target, req.operation);
+  }
   const bootstrap = req.root === 'bootstrap';
   const fields = ['admin_id', 'admin_number', 'admin_bucket', 'plans_bucket', 'project_id',
     ...(bootstrap ? ['billing_account', 'state_location', 'folder_id'] : ['project_number'])];
@@ -123,6 +129,7 @@ export function inspect(plan, root, cfg) {
     if (key in plan) assert.deepEqual(plan[key], []);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(plan.variables).map(([k, v]) => [k, v.value])), cfg.vars);
+  if (root === 'admin') return inspectAdmin(plan, cfg);
   if (root === 'hosting') {
     assert(plan.variables.enable_deploy.value === false);
     const publication = plan.planned_values.outputs?.production_variables;

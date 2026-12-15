@@ -17,7 +17,7 @@ El paso de Terraform de `security` ejecuta `bash infra/checks/linux-ci.sh` en un
 
 | Raíz | Qué comprueba |
 | --- | --- |
-| [`admin`](admin/README.md) | Buckets privados, identidad de cada operación y permisos de estado y planes con Google simulado. Solo validación. |
+| [`admin`](admin/README.md) | Buckets privados, identidad de cada operación y permisos de estado y planes con Google simulado. El arranque real requiere su propia ventana protegida. |
 | `modules/trust` | ID numérico, condiciones exactas del emisor y permisos de Hosting. Sin proveedores externos. |
 | `bootstrap` | Privacidad, versionado y protección del estado y validación del proyecto. Google simulado. |
 | `hosting` | Publicación desactivada por defecto y permisos del caso de activación simulado. Google y Google Beta simulados. |
