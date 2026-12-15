@@ -13,8 +13,8 @@ const infraPath = '.github/workflows/infra.yml';
 const now = Date.UTC(2026, 0, 1);
 const repository = { id: 1496864160, full_name: repo, owner: { id: 25622607 }, default_branch: 'main', fork: false };
 const config = {
-  admin_id: 'ixbalam-admin-example', admin_number: '111', admin_bucket: 'example-admin-state',
-  plans_bucket: 'example-plans', project_id: 'ixbalam-studio-example'
+  admin_id: 'ixbalam-admin-example', admin_number: '111', admin_bucket: 'ixbalam-admin-tf-111',
+  plans_bucket: 'ixbalam-plans-111', project_id: 'ixbalam-studio-example'
 };
 const identity = {
   GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
@@ -89,10 +89,17 @@ export function model(root, vars) {
   }
   const bootstrap = root === 'bootstrap';
   if (bootstrap) {
-    add('google_project.web', { ...vars, auto_create_network: false, deletion_policy: 'PREVENT' });
+    const labels = { firebase: 'enabled', workload: 'ixbalam-web' };
+    const view = { id: 'projects/' + project, name: 'Ixbalam Studio Web', project_id: project, number: vars.project_number,
+      folder_id: vars.folder_id, billing_account: vars.billing_account, labels, effective_labels: labels, terraform_labels: labels,
+      auto_create_network: false, deletion_policy: 'PREVENT' };
+    add('google_project.web', view);
+    Object.assign(changes[0].change, { actions: ['update'], importing: { id: project },
+      before: { ...structuredClone(view), auto_create_network: true, labels: null, terraform_labels: {} } });
     add('google_storage_bucket.state', { project, location: vars.state_location, public_access_prevention: 'enforced',
       uniform_bucket_level_access: true, versioning: [{ enabled: true }], force_destroy: false, deletion_policy: 'PREVENT'
-    }, { name: true });
+    });
+    changes[1].change.after.name = 'ixbalam-tf-' + vars.project_number;
   } else {
     add('google_firebase_project.web', { project });
     add('google_firebase_hosting_site.landing', { project, site_id: project, deletion_policy: 'PREVENT' });
@@ -124,7 +131,7 @@ export function scenario(root = 'hosting') {
   const trace = [];
   const data = admin ? { admin_id: config.admin_id, admin_number: '111', project_id: '', project_number: '',
     billing_account: '000000-000000-000000' } : { ...config, ...(root === 'bootstrap' ?
-    { billing_account: '000000-000000-000000', state_location: 'US-CENTRAL1', folder_id: '' } : { project_number: '222' }) };
+    { billing_account: '000000-000000-000000', state_location: 'US-CENTRAL1', folder_id: '333', project_number: '222' } : { project_number: '222' }) };
   const bytes = Buffer.from('simulación de plan');
   const settings = { gh, trace, data, objects, time: now, checkout: sha, bytes };
   const path = `ixbalam/v1/${root}/20/1/`;
@@ -147,11 +154,21 @@ export function scenario(root = 'hosting') {
     const { pathname, searchParams: q } = new URL(input);
     if (settings.cloudError) return new Response('', { status: settings.cloudError });
     if (pathname.endsWith('/billingInfo')) return Response.json({
-      projectId: config.admin_id, billingAccountName: 'billingAccounts/' + data.billing_account, billingEnabled: true });
+      projectId: admin ? config.admin_id : config.project_id, billingAccountName: 'billingAccounts/' + data.billing_account,
+      billingEnabled: true, ...settings.billing });
     const plansBucket = admin ? 'ixbalam-seed-plans-111' : config.plans_bucket;
     if (pathname.startsWith('/v3/projects/')) return Response.json({
-      name: pathname.slice(4), projectId: pathname.endsWith('/111') ? config.admin_id : config.project_id, state: 'ACTIVE'
+      name: pathname.slice(4), projectId: pathname.endsWith('/111') ? config.admin_id : config.project_id, state: 'ACTIVE',
+      parent: 'folders/333', displayName: 'Ixbalam Studio Web', labels: { firebase: 'enabled', workload: 'ixbalam-web' },
+      ...(!pathname.endsWith('/111') && settings.web)
     });
+    if (pathname.startsWith('/storage/v1/b/' + config.admin_bucket + '/o')) {
+      const key = 'ixbalam/terraform/bootstrap/default.tfstate';
+      if (!q.has('alt')) return Response.json({ items: settings.state ? [{ name: key, generation: '99' }] : [] });
+      assert.equal(q.get('ifGenerationMatch'), '99');
+      return Response.json({ version: 4, resources: [{ mode: 'managed', name: 'web', type: 'google_project',
+        instances: [{ attributes: settings.state }] }] });
+    }
     if (opts.method === 'POST') {
       assert.equal(q.get('ifGenerationMatch'), '0');
       const name = q.get('name');
@@ -177,7 +194,7 @@ export function scenario(root = 'hosting') {
     }
     const name = pathname.split('/').at(-1);
     const buckets = admin ? [plansBucket, 'ixbalam-seed-tf-111', 'ixbalam-tf-222'] :
-      [plansBucket, root !== 'bootstrap' ? 'ixbalam-tf-222' : config.admin_bucket];
+      [plansBucket, 'ixbalam-tf-222', config.admin_bucket];
     assert(buckets.includes(name));
     return Response.json({
       name, location: 'US-CENTRAL1', projectNumber: name === 'ixbalam-tf-222' ? '222' : '111',
@@ -220,14 +237,16 @@ export function scenario(root = 'hosting') {
           assert(binary.equals(bytes));
           if (admin) return settings.adminPlan();
           const vars = root === 'bootstrap'
-            ? { project_id: data.project_id, billing_account: data.billing_account, state_location: data.state_location, folder_id: null }
+            ? { project_id: data.project_id, billing_account: data.billing_account, state_location: data.state_location,
+              folder_id: data.folder_id, project_number: data.project_number }
             : { project_id: data.project_id, enable_deploy: false };
           const plan = model(root, vars);
           settings.editPlan?.(plan);
+          if (root === 'bootstrap') settings.project = plan.resource_changes[0].change.after;
           return plan;
         },
         plan() { trace.push('plan'); return bytes; },
-        apply(binary) { trace.push('apply'); assert(binary.equals(bytes)); settings.onApply?.(); },
+        apply(binary) { trace.push('apply'); assert(binary.equals(bytes)); settings.state = settings.project; settings.onApply?.(); },
         dispose() { trace.push('dispose'); }
       })
     };

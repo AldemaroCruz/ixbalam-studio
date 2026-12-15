@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { digits } from './github.mjs';
+import { labels, projectSnapshot } from './bootstrap.mjs';
 
 const maxBytes = 32 * 1024 * 1024;
 const scope = 'https://www.googleapis.com/auth/cloud-platform';
@@ -71,6 +72,7 @@ export function storage(token, cfg, req, fetcher = fetch) {
     const project = async (name, number) => {
       const p = await (await get('https://cloudresourcemanager.googleapis.com/v3/projects/' + number)).json();
       assert(p.name === 'projects/' + number && p.projectId === name && p.state === 'ACTIVE');
+      return p;
     };
     await project(admin_id, admin_number);
     if (req.root === 'admin') {
@@ -80,10 +82,50 @@ export function storage(token, cfg, req, fetcher = fetch) {
         const name = 'ixbalam-tf-' + cfg.project_number;
         checkBucket(await (await get(api + '/storage/v1/b/' + name)).json(), name, cfg.project_number, false);
       }
-    } else if (req.root !== 'bootstrap') await project(cfg.project_id, cfg.project_number);
+    } else {
+      const web = await project(cfg.project_id, cfg.project_number);
+      if (req.root === 'bootstrap') {
+        assert.equal(web.parent, 'folders/' + cfg.folder_id);
+        assert.equal(web.displayName, 'Ixbalam Studio Web');
+        assert.deepEqual(web.labels, labels);
+        const bill = await (await get('https://cloudbilling.googleapis.com/v1/projects/' + cfg.project_id + '/billingInfo')).json();
+        assert(bill.projectId === cfg.project_id && bill.billingEnabled === true);
+        assert.equal(bill.billingAccountName, 'billingAccounts/' + cfg.billing_account);
+      }
+    }
     checkBucket(await (await get(api + bucket)).json(), plans_bucket, admin_number, true);
     const state = await (await get(api + '/storage/v1/b/' + backend.bucket)).json();
     checkBucket(state, backend.bucket, stateOwner, false);
+  }
+
+  async function bootstrapState(actions, complete = false) {
+    assert(req.root === 'bootstrap' && cfg.backend.prefix === 'ixbalam/terraform/bootstrap');
+    const base = api + '/storage/v1/b/' + cfg.backend.bucket + '/o';
+    const key = cfg.backend.prefix + '/default.tfstate';
+    const list = await (await get(base + '?fields=items(name,generation),nextPageToken')).json();
+    const items = list.items ?? [];
+    assert(!list.nextPageToken && items.length <= 1 && items.every(i => i.name === key && digits(i.generation)));
+    const importing = actions.includes('import google_project.web');
+    let resources = [];
+    if (items.length) {
+      const state = await (await get(base + '/' + encodeURIComponent(key) +
+        '?alt=media&ifGenerationMatch=' + items[0].generation)).json();
+      assert(state.version === 4 && Array.isArray(state.resources));
+      resources = state.resources;
+    }
+    const projects = resources.filter(r => r.type === 'google_project');
+    if (!complete && importing) return assert.equal(resources.length, 0);
+    assert.equal(projects.length, 1);
+    const [row] = projects;
+    assert(!row.module && row.name === 'web' && row.mode === 'managed' && row.instances.length === 1);
+    const [web] = row.instances;
+    assert(!web.deposed && !web.status && web.index_key == null);
+    projectSnapshot(web.attributes, cfg);
+    if (complete) {
+      const name = 'ixbalam-tf-' + cfg.project_number;
+      checkBucket(await (await get(api + '/storage/v1/b/' + name)).json(), name, cfg.project_number, false);
+      console.log('Estado remoto verificado · google_project.web y bucket web privados');
+    }
   }
 
   function metadata(meta, name) {
@@ -121,11 +163,11 @@ export function storage(token, cfg, req, fetcher = fetch) {
   }
 
   if (req.operation === 'plan') {
-    return { verify, save: bytes => create('plan.bin', bytes),
+    return { verify, bootstrapState, save: bytes => create('plan.bin', bytes),
       seal: record => create('receipt.json', Buffer.from(JSON.stringify(record))) };
   }
   return {
-    verify,
+    verify, bootstrapState,
     async load() {
       const record = JSON.parse((await read('receipt.json')).bytes.toString('utf8'));
       const binary = await read('plan.bin', req.generation);
