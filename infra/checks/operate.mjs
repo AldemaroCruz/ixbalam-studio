@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { digest, github, request, verifyGitHub } from './github.mjs';
-import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
-import { storage, exchange, seedStorage, checkPoolAccess } from './google.mjs';
+import { configuration, inspect, receipt, checkPlan, hostingMismatch } from './plan.mjs';
+import { storage, exchange, seedStorage, checkPoolAccess, checkAccountAccess } from './google.mjs';
 import { adminMismatch } from './admin.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, checkAccountAccess, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -61,6 +61,9 @@ export async function operate(env, event, io = live, stage = () => {}) {
       if (req.root === 'admin') {
         const issues = adminMismatch(plan, cfg);
         if (issues) stage('política administrativa · ' + issues);
+      } else if (directory === 'hosting') {
+        const issues = hostingMismatch(plan, cfg, req.root);
+        if (issues) stage('política de hosting · ' + issues);
       }
       throw error;
     }
@@ -109,6 +112,10 @@ export async function operate(env, event, io = live, stage = () => {}) {
     if (req.root === 'admin' && !cfg.vars.verified_web) {
       stage('permisos de federación de infraestructura');
       await io.checkPoolAccess(token, cfg, actions);
+    }
+    if (directory === 'hosting' && actions.includes('update google_service_account.release')) {
+      stage('permisos efectivos de la cuenta de publicación');
+      await io.checkAccountAccess(token, cfg);
     }
     await store.verify();
     await validate();

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scenario } from './fixtures.mjs';
 import { condition, mapping } from './activation.mjs';
+import { checkAccountAccess } from './google.mjs';
+import { hostingMismatch } from './plan.mjs';
 
 const owner = 25622607;
 const user = 'AldemaroCruz';
@@ -111,6 +113,51 @@ test('Hosting · impide mezclar la desactivación con cambios, delegación o ide
     s.editPlan = p => edit(disableRelease(p), p.resource_changes);
     await assert.rejects(s.invoke('plan', approval()));
     assert.equal(s.objects.size, 0);
+  }
+});
+
+test('Hosting · corrige la misma cuenta tras un fallo y rechaza cualquier otra diferencia', async () => {
+  for (const extra of [false, true]) {
+    const s = setup('hosting');
+    s.editPlan = p => {
+      const c = disableRelease(p);
+      const row = p.resource_changes.find(r => r.change === c);
+      const before = structuredClone(c.after);
+      if (extra) before.unapproved = 'sensible';
+      p.resource_drift = [{ ...row, change: { actions: ['update'], before, after: structuredClone(c.before) } }];
+      if (extra) assert.doesNotMatch(hostingMismatch(p, s.data, 'hosting'), /sensible|unapproved/);
+    };
+    if (extra) {
+      await assert.rejects(s.invoke('plan', approval()));
+      assert.equal(s.objects.size, 0);
+    } else {
+      await s.invoke('plan', approval());
+      await s.invoke('apply', approval());
+      assert(s.objects.has('used'));
+    }
+  }
+});
+
+test('Hosting · comprueba permisos en la cuenta concreta antes de reservar', async () => {
+  for (const enable of [false, true]) {
+    const s = setup(enable ? 'activation' : 'hosting');
+    if (!enable) s.editPlan = disableRelease;
+    const cfg = { ...s.data, vars: { enable_deploy: enable } };
+    let calls = 0;
+    await checkAccountAccess('', cfg, async (url, options) => {
+      assert.equal(url, 'https://iam.googleapis.com/v1/projects/ixbalam-studio-example/serviceAccounts/' +
+        'ixbalam-hosting@ixbalam-studio-example.iam.gserviceaccount.com:testIamPermissions');
+      const { permissions } = JSON.parse(options.body);
+      assert.deepEqual(permissions, ['iam.serviceAccounts.get', ...(enable ?
+        ['iam.serviceAccounts.enable', 'iam.serviceAccounts.getIamPolicy'] : ['iam.serviceAccounts.disable'])]);
+      return Response.json({ permissions: calls++ ? permissions : [] });
+    }, async () => {});
+    assert.equal(calls, 2);
+    await assert.rejects(checkAccountAccess('', cfg, async () => Response.json({}), async () => {}));
+    await s.invoke('plan', approval());
+    s.onPermissions = () => { throw new Error('denegado'); };
+    await assert.rejects(s.invoke('apply', approval()));
+    assert(s.trace.includes('account') && !s.objects.has('used') && !s.trace.includes('apply'));
   }
 });
 
