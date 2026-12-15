@@ -352,6 +352,39 @@ function bucketRefresh(plan) {
   return row;
 }
 
+function poolRefresh(plan) {
+  const row = plan.resource_changes.find(r => r.type === 'google_iam_workload_identity_pool');
+  const pool = row.change.after;
+  const id = `projects/${pool.project}/locations/global/workloadIdentityPools/${pool.workload_identity_pool_id}`;
+  const before = { ...pool, id, name: null, state: null };
+  const after = { ...before, name: id, state: 'ACTIVE', display_name: '', description: '', mode: 'FEDERATION_ONLY' };
+  row.change = { actions: ['no-op'], before: structuredClone(after), after };
+  plan.resource_drift = [{ ...row, change: { actions: ['update'], before, after: structuredClone(after) } }];
+  return row;
+}
+
+test('Admin · completa metadatos vacíos solo al releer el mismo pool activo sin cambios', async () => {
+  const s = setup();
+  s.edit = poolRefresh;
+  await s.invoke('plan', auth());
+  await s.invoke('apply', auth());
+  assert(s.objects.has('used'));
+});
+
+test('Admin · bloquea sustitución, taint, inactividad y configuración adicional de un pool', async () => {
+  for (const edit of [
+    d => { d.before.id += 'x'; }, d => { d.before.disabled = true; }, d => { d.before.mode = 'TRUST_DOMAIN'; },
+    d => { d.before.display_name = 'externo'; }, d => { d.before.state = 'DELETED'; },
+    d => { d.before.attestation_rules = [{}]; }, d => { d.before.project = '222'; },
+    (_, row) => { row.action_reason = 'replace_because_tainted'; row.change.actions = ['delete', 'create']; }
+  ]) {
+    const s = setup();
+    s.edit = plan => { const row = poolRefresh(plan); edit(plan.resource_drift[0].change, row); };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert.equal(s.objects.size, 0);
+  }
+});
+
 test('Admin · releer fecha de cambios IAM y etiqueta automática no permite escrituras', async () => {
   const s = setup();
   s.edit = bucketRefresh;
