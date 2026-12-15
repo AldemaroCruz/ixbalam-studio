@@ -73,6 +73,10 @@ export function workspace(root, temp) {
       assert(readFileSync(planFile).equals(bytes));
       tf('apply', '-no-color', '-input=false', '-lock=true', planFile);
     },
+    untaintPool(key) {
+      assert(root === 'admin' && ['apply', 'plan'].includes(key) && !existsSync(planFile));
+      tf('untaint', '-no-color', '-lock=true', `google_iam_workload_identity_pool.infra["${key}"]`);
+    },
     dispose() {
       delete env.GOOGLE_OAUTH_ACCESS_TOKEN;
       rmSync(dir, { recursive: true, force: true });

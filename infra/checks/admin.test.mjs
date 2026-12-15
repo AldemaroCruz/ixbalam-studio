@@ -7,6 +7,7 @@ import { configuration, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
 import { exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { repo } from './github.mjs';
+import { inspectState, prepareRecovery } from './recover-pools.mjs';
 
 const admin = '.github/workflows/admin.yml';
 const actor = { id: 25622607 };
@@ -18,6 +19,64 @@ function auth(overrides = {}) {
   }, event: { sender: actor }, reviews: [] };
 }
 const seed = () => auth({ GITHUB_JOB: 'apply', IXBALAM_SEED_ENABLED: 'true' });
+
+test('Admin · conciliación aislada con dos decisiones, reserva única y sin terraform apply', async () => {
+  const inputs = { repair: 'pools-49444082195' };
+  const opts = { ...auth(), inputs };
+  const s = setup();
+  await s.invoke('plan', opts);
+  await assert.rejects(s.invoke('apply', auth()));
+  assert(!s.objects.has('used'));
+  await s.invoke('apply', opts);
+  assert(s.trace.indexOf('recover') > s.trace.indexOf('create:used'));
+  assert(!s.trace.includes('plan') && !s.trace.includes('apply'));
+  await assert.rejects(s.invoke('apply', opts));
+  await assert.rejects(setup(true).invoke('plan', opts));
+  await assert.rejects(setup().invoke('seed', { ...seed(), inputs }));
+  await assert.rejects(setup().invoke('plan', { ...auth(), inputs: { repair: 'otro' } }));
+  const normal = setup();
+  await normal.invoke('plan', auth());
+  await assert.rejects(normal.invoke('apply', opts));
+  assert(!normal.objects.has('used'));
+});
+
+test('Admin · solo dos marcas del estado, sin dirección arbitraria ni otra generación', async () => {
+  const cfg = config(setup().data);
+  const instances = ['plan', 'apply'].map(index_key => ({
+    index_key, status: 'tainted', attributes: {
+      ...adminResources(cfg).get(`google_iam_workload_identity_pool.infra["${index_key}"]`),
+      id: 'projects/111/locations/global/workloadIdentityPools/ixbalam-infra-' + index_key
+    }
+  }));
+  const state = { version: 4, terraform_version: terraform, serial: 1, lineage: 'm', resources: [{
+    mode: 'managed', name: 'infra', type: 'google_iam_workload_identity_pool',
+    provider: 'provider["registry.terraform.io/hashicorp/google"]', instances
+  }] };
+  inspectState(state, cfg, 0);
+  for (const edit of [
+    i => { i[0].index_key = 'release'; }, i => { i[0].attributes.disabled = true; },
+    i => { i[0].attributes.id += 'x'; }, i => { i[0].deposed = '1'; }, i => { i.pop(); },
+    i => { delete i[0].status; }
+  ]) {
+    const copy = structuredClone(state);
+    edit(copy.resources[0].instances);
+    assert.throws(() => inspectState(copy, cfg, 0));
+  }
+  delete instances[1].status;
+  inspectState(state, cfg, 1);
+  delete instances[0].status;
+  inspectState(state, cfg, 2);
+  let metadata = false;
+  await assert.rejects(prepareRecovery('mock', cfg, async url => {
+    if (url.endsWith('?fields=generation')) {
+      metadata = true;
+      return Response.json({ generation: '100' });
+    }
+    return Response.json(/infra-(plan|apply)$/.test(url) ?
+      { name: url.split('/v1/')[1], state: 'ACTIVE' } : {});
+  }));
+  assert(metadata);
+});
 function config(data) {
   return configuration({ operation: 'plan', root: 'admin' }, JSON.stringify(data), lockfile('admin'), targetHash(data));
 }

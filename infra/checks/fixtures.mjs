@@ -207,6 +207,10 @@ export function scenario(root = 'hosting') {
       },
       seedStorage: async () => { trace.push('seed'); },
       checkPoolAccess: async () => { trace.push('permissions'); settings.onPermissions?.(); },
+      prepareRecovery: async () => ({
+        bytes, actions: ['untaint apply', 'untaint plan'],
+        execute: async () => { trace.push('recover'); }
+      }),
       storage: (...args) => storage(...args, cloud),
       workspace: directory => ({
         install() { trace.push('install'); settings.afterInstall?.(); },
