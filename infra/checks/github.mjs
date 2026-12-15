@@ -39,7 +39,7 @@ export function request(env, event, checkout) {
     assert((env.IXBALAM_SEED_ENABLED === 'true') === seed);
   } else {
     assert(env.IXBALAM_INFRA_ENABLED === 'true' && env.IXBALAM_ADMIN_ENABLED !== 'true');
-    assert(['bootstrap', 'hosting', 'activation'].includes(root));
+    assert(['bootstrap', 'hosting', 'activation', 'apex'].includes(root));
   }
   assert(/^[a-f0-9]{40}$/.test(sha) && sha === env.GITHUB_SHA && sha === env.GITHUB_WORKFLOW_SHA && sha === checkout);
   if (operation !== 'apply') assert([plan_run, plan_attempt, generation, sha256].every(v => v === ''));
@@ -55,6 +55,11 @@ export function request(env, event, checkout) {
     assert(env.GITHUB_ACTOR === 'AldemaroCruz' && env.GITHUB_TRIGGERING_ACTOR === env.GITHUB_ACTOR);
   }
   if (root === 'activation') assert(env.IXBALAM_ACTIVATION_ENABLED === 'true');
+  // La ventana del dominio está ligada al commit y excluye las demás fases de infraestructura.
+  if (root === 'apex') {
+    assert(solo === String(ownerId) && env.IXBALAM_APEX_SHA === sha);
+    assert(env.IXBALAM_ACTIVATION_ENABLED !== 'true');
+  } else if (!admin) assert(!env.IXBALAM_APEX_SHA);
   return { operation, root, solo, sha, generation, sha256, run: env.GITHUB_RUN_ID,
     planRun: plan_run || env.GITHUB_RUN_ID, attempt: '1', actor: env.GITHUB_ACTOR_ID };
 }
@@ -212,7 +217,7 @@ export async function verifyGitHub(get, req, privileged) {
   const env = await get(envPath);
   const policies = await pages(get, envPath + '/deployment-branch-policies', 'branch_policies');
   const users = checkEnvironment(name, env, policies, req.solo);
-  if (req.root === 'activation') {
+  if (req.root === 'activation' || req.root === 'apex') {
     const production = '/environments/production';
     checkEnvironment('production', await get(production),
       await pages(get, production + '/deployment-branch-policies', 'branch_policies'));

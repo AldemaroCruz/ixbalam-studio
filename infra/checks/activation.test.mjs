@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scenario } from './fixtures.mjs';
+import { scenario, sha } from './fixtures.mjs';
 import { condition, mapping } from './activation.mjs';
 import { checkAccountAccess } from './google.mjs';
+import { checkApexAbsent } from './apex.mjs';
 import { hostingMismatch } from './plan.mjs';
 
 const owner = 25622607;
@@ -18,7 +19,7 @@ function approval(overrides = {}) {
 }
 
 function transition(p) {
-  const project = 'ixbalam-studio-example';
+  const project = p.variables.project_id.value;
   const account = 'ixbalam-hosting@' + project + '.iam.gserviceaccount.com';
   const pool = 'projects/222/locations/global/workloadIdentityPools/ixbalam-gh';
   const provider = pool + '/providers/ixbalam-live';
@@ -307,3 +308,172 @@ for (const [name, edit] of [
     assert(!s.trace.includes('apply') && !s.objects.has('used'));
   });
 }
+
+function apexApproval(overrides) {
+  return approval({ IXBALAM_ACTIVATION_ENABLED: '', IXBALAM_APEX_SHA: sha, ...overrides });
+}
+
+test('Dominio · solo el 404 específico de Firebase permite reservar el plan', async () => {
+  const cfg = { project_id: 'ixbalam-studio-1496864160', project_number: '222' };
+  const error = { code: 404, status: 'NOT_FOUND', details: [{ reason: 'CD_NOT_FOUND' }] };
+  await checkApexAbsent('', cfg, async (url, opts) => {
+    assert.equal(url, 'https://firebasehosting.googleapis.com/v1beta1/projects/222/sites/ixbalam-studio-1496864160/customDomains/ixbalam.studio');
+    assert.equal(opts.method, 'GET');
+    assert.equal(opts.headers['x-goog-user-project'], cfg.project_id);
+    return Response.json({ error }, { status: 404 });
+  });
+  for (const status of [200, 403, 404, 500]) {
+    await assert.rejects(checkApexAbsent('', cfg, async () =>
+      Response.json({ error: { ...error, details: [] } }, { status })));
+  }
+  const s = apexScenario();
+  s.onApexRead = () => { throw new Error('Alta no autorizada'); };
+  await s.invoke('plan', apexApproval());
+  await assert.rejects(s.invoke('apply', apexApproval()));
+  assert(!s.objects.has('used') && !s.trace.includes('apply'));
+});
+
+test('Dominio · solo se admite refrescar el etag de los dos miembros IAM sin cambios', async () => {
+  const readback = edit => apexScenario((_, p) => {
+    p.resource_drift = ['google_project_iam_member.hosting[0]', 'google_service_account_iam_member.federated[0]'].map(address => {
+      const row = p.resource_changes.find(r => r.address === address);
+      row.change.before.etag = row.change.after.etag = 'v2';
+      const after = structuredClone(row.change.before);
+      return { ...row, change: { actions: ['update'], before: { ...after, etag: 'v1' }, after } };
+    });
+    edit(p.resource_drift[0], p);
+  });
+  const s = readback(() => {});
+  await s.invoke('plan', apexApproval());
+  await s.invoke('apply', apexApproval());
+  for (const edit of [
+    r => { r.change.before.member = 'otro'; }, r => { delete r.change.before.etag; },
+    r => { r.change.after.role = 'otro'; }, r => { r.previous_address = 'otro'; },
+    (_, p) => { p.resource_drift.push(p.resource_drift[0]); },
+    (_, p) => { delete p.output_changes.production_variables; }
+  ]) {
+    const bad = readback(edit);
+    await assert.rejects(bad.invoke('plan', apexApproval()));
+    assert(!bad.objects.size);
+  }
+});
+
+function apexScenario(mutate = () => {}) {
+  const s = setup('apex');
+  const project = 'ixbalam-studio-1496864160';
+  s.data.project_id = project;
+  s.editPlan = plan => {
+    // El estado de partida ya tiene activos el publicador y los dos enlaces.
+    transition(plan);
+    for (const { change: c } of plan.resource_changes) {
+      Object.assign(c, { actions: ['no-op'], before: structuredClone(c.after), after_unknown: {} });
+    }
+    const production = plan.planned_values.outputs.production_variables.value;
+    plan.output_changes = { production_variables: {
+      actions: ['no-op'], before: structuredClone(production), after: structuredClone(production), after_unknown: {}
+    } };
+    const domain = {
+      address: 'google_firebase_hosting_custom_domain.apex[0]', name: 'apex', index: 0,
+      mode: 'managed', type: 'google_firebase_hosting_custom_domain',
+      provider_name: 'registry.terraform.io/hashicorp/google-beta',
+      change: { actions: ['create'], before: null,
+        after: { project, site_id: project, custom_domain: 'ixbalam.studio', deletion_policy: 'PREVENT',
+          wait_dns_verification: false, redirect_target: null },
+        after_unknown: { id: true, cert: true, cert_preference: true, required_dns_updates: true } }
+    };
+    plan.resource_changes.push(domain);
+    mutate(domain, plan);
+  };
+  return s;
+}
+
+test('Dominio · alta única con el estado activo y la autorización del mismo SHA', async () => {
+  const s = apexScenario();
+  const text = await s.invoke('plan', apexApproval());
+  const record = JSON.parse(text.split('IXBALAM_PLAN_REF=')[1]);
+  assert.equal(record.root, 'apex');
+  assert.deepEqual(record.actions, ['create google_firebase_hosting_custom_domain.apex[0]']);
+  assert.doesNotMatch(text, /required_dns_updates|firebasehosting|ixbalam\.studio/);
+  await s.invoke('apply', apexApproval());
+  assert(s.objects.has('used'));
+  await assert.rejects(s.invoke('apply', { ...apexApproval(), run: '31' }));
+  assert.equal(s.trace.filter(t => t === 'apply').length, 1);
+});
+
+test('Dominio · un recurso gestionado sin cambios no se vuelve a aplicar', async () => {
+  const s = apexScenario(({ change: c }, plan) => {
+    const a = c.after;
+    a.id = 'projects/' + a.project + '/sites/' + a.site_id + '/customDomains/ixbalam.studio';
+    a.required_dns_updates = [{ desired: ['privado'] }];
+    Object.assign(c, { actions: ['no-op'], before: structuredClone(a), after_unknown: {} });
+    plan.applyable = false;
+  });
+  const result = await s.invoke('plan', apexApproval());
+  assert.match(result, /Sin altas/);
+  assert(!result.includes('privado') && !s.objects.size);
+});
+
+test('Dominio · bloquea SHA, identidad, sitio o entorno incorrectos antes del intercambio', async () => {
+  for (const change of [{ IXBALAM_APEX_SHA: '' }, { IXBALAM_APEX_SHA: 'd'.repeat(40) },
+    { IXBALAM_SOLO_OWNER: '' }, { GITHUB_ACTOR_ID: '100' }, { IXBALAM_ACTIVATION_ENABLED: 'true' }]) {
+    const s = apexScenario();
+    await assert.rejects(s.invoke('plan', apexApproval(change)));
+    assert(!s.trace.includes('exchange'));
+  }
+  for (const edit of [
+    s => { s.data.project_id = 'ixbalam-studio-other'; },
+    s => { s.gh['/environments/production'].can_admins_bypass = true; }
+  ]) {
+    const s = apexScenario();
+    edit(s);
+    await assert.rejects(s.invoke('plan', apexApproval()));
+    assert(!s.trace.includes('exchange'));
+  }
+  for (const root of ['bootstrap', 'hosting', 'activation']) {
+    const s = setup(root);
+    await assert.rejects(s.invoke('plan', approval({ IXBALAM_APEX_SHA: sha })));
+    assert(!s.trace.includes('exchange'));
+  }
+});
+
+test('Dominio · rechaza redirecciones, altas adicionales y cualquier cambio en la publicación', async () => {
+  for (const change of [
+    r => { r.change.after.custom_domain = 'www.ixbalam.studio'; },
+    r => { r.change.after.site_id = 'otro'; }, r => { r.change.after.project = 'otro'; },
+    r => { r.change.after.redirect_target = 'otro.test'; }, r => { r.change.after_unknown.redirect_target = true; },
+    r => { r.change.after_unknown.site_id = true; }, r => { r.change.after.cert_preference = 'DEDICATED'; },
+    r => { r.change.after.wait_dns_verification = true; }, r => { r.change.after.deletion_policy = 'DELETE'; },
+    r => { r.change.importing = { id: 'otro' }; }, r => { r.change.actions = ['delete', 'create']; },
+    r => { r.change.actions = ['update']; }, r => { r.provider_name = 'registry.terraform.io/hashicorp/google'; },
+    (r, p) => { p.resource_changes.push(structuredClone(r)); },
+    (_, p) => { p.resource_changes[2].change.actions = ['update']; },
+    (_, p) => { p.resource_changes[4].change.after.disabled = true; },
+    (_, p) => { p.resource_changes[5].change.after.attribute_condition = 'true'; },
+    (_, p) => { p.resource_changes.at(-2).change.actions = ['delete']; },
+    (_, p) => { p.variables.enable_deploy.value = false; },
+    (_, p) => { p.resource_drift = [{}]; },
+    (_, p) => { p.output_changes.production_variables.actions = ['update']; },
+    (_, p) => { p.planned_values.outputs.other = { value: 'otro' }; }
+  ]) {
+    const s = apexScenario(change);
+    await assert.rejects(s.invoke('plan', apexApproval()));
+    assert.equal(s.objects.size, 0);
+  }
+});
+
+test('Dominio · una fase distinta o un cambio durante la segunda revisión nunca consume el plan', async () => {
+  for (const tamper of [true, false]) {
+    const s = apexScenario();
+    await s.invoke('plan', apexApproval());
+    if (tamper) {
+      const meta = s.objects.get('receipt.json');
+      meta.bytes = Buffer.from(JSON.stringify({ ...JSON.parse(meta.bytes), root: 'activation' }));
+      meta.meta.size = String(meta.bytes.length);
+    } else {
+      const original = s.editPlan;
+      s.editPlan = plan => { original(plan); plan.resource_changes.at(-1).change.after.redirect_target = 'otro.test'; };
+    }
+    await assert.rejects(s.invoke('apply', apexApproval()));
+    assert(!s.objects.has('used') && !s.trace.includes('apply'));
+  }
+});

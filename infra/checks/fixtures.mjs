@@ -136,7 +136,7 @@ export function scenario(root = 'hosting') {
     { billing_account: '000000-000000-000000', state_location: 'US-CENTRAL1', folder_id: '333', project_number: '222' } : { project_number: '222' }) };
   const bytes = Buffer.from('simulación de plan');
   const settings = { gh, trace, data, objects, time: now, checkout: sha, bytes };
-  const path = `ixbalam/v1/${root}/20/1/`;
+  const path = `ixbalam/v1/${root === 'apex' ? 'hosting/apex' : root}/20/1/`;
   const get = github('mock', async url => {
     const key = new URL(url).pathname.slice(('/repos/' + repo).length);
     trace.push(key);
@@ -160,7 +160,7 @@ export function scenario(root = 'hosting') {
       billingEnabled: true, ...settings.billing });
     const plansBucket = admin ? 'ixbalam-seed-plans-111' : config.plans_bucket;
     if (pathname.startsWith('/v3/projects/')) return Response.json({
-      name: pathname.slice(4), projectId: pathname.endsWith('/111') ? config.admin_id : config.project_id, state: 'ACTIVE',
+      name: pathname.slice(4), projectId: pathname.endsWith('/111') ? config.admin_id : data.project_id, state: 'ACTIVE',
       parent: 'folders/333', displayName: 'Ixbalam Studio Web', labels: { firebase: 'enabled', workload: 'ixbalam-web' },
       ...(!pathname.endsWith('/111') && settings.web)
     });
@@ -227,13 +227,14 @@ export function scenario(root = 'hosting') {
       seedStorage: async () => { trace.push('seed'); },
       checkPoolAccess: async () => { trace.push('permissions'); settings.onPermissions?.(); },
       checkAccountAccess: async () => { trace.push('account'); settings.onPermissions?.(); },
+      checkApexAbsent: async () => { trace.push('check-apex'); settings.onApexRead?.(); },
       storage: (...args) => storage(...args, cloud),
       workspace: directory => ({
         install() { trace.push('install'); settings.afterInstall?.(); },
         init(token, cfg) {
-          assert.equal(directory, root === 'activation' ? 'hosting' : root);
+          assert.equal(directory, ['activation', 'apex'].includes(root) ? 'hosting' : root);
           assert.equal(cfg.backend.prefix, 'ixbalam/terraform/' + directory);
-          if (!admin && root !== 'bootstrap') assert.equal(cfg.vars.enable_deploy, root === 'activation');
+          if (!admin && root !== 'bootstrap') assert.equal(cfg.vars.enable_deploy, ['activation', 'apex'].includes(root));
           trace.push('init'); settings.afterInit?.(); },
         show(binary) {
           trace.push('show');
@@ -242,7 +243,7 @@ export function scenario(root = 'hosting') {
           const vars = root === 'bootstrap'
             ? { project_id: data.project_id, billing_account: data.billing_account, state_location: data.state_location,
               folder_id: data.folder_id, project_number: data.project_number }
-            : { project_id: data.project_id, project_number: data.project_number, enable_deploy: false };
+            : { project_id: data.project_id, project_number: data.project_number, enable_deploy: false, enable_apex: root === 'apex' };
           const plan = model(root, vars);
           settings.editPlan?.(plan);
           if (root === 'bootstrap') settings.project = plan.resource_changes[0].change.after;

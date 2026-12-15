@@ -5,6 +5,7 @@ import { digits, digest } from './github.mjs';
 import { adminConfiguration, inspectAdmin, providerSnapshot } from './admin.mjs';
 import { activationPolicy, checkActivation, condition, mapping } from './activation.mjs';
 import { inspectProject, inspectBucket } from './bootstrap.mjs';
+import { apexSite, inspectApex } from './apex.mjs';
 
 export const terraform = '1.17.3';
 export const lifetime = 60 * 60 * 1000;
@@ -43,7 +44,9 @@ export function configuration(req, raw, lock, approvedTarget) {
       state_location: c.state_location, folder_id: c.folder_id });
   } else {
     vars.project_number = c.project_number;
-    vars.enable_deploy = req.root === 'activation';
+    vars.enable_apex = req.root === 'apex';
+    vars.enable_deploy = vars.enable_apex || req.root === 'activation';
+    if (vars.enable_apex) assert.equal(c.project_id, apexSite);
   }
   const state = bootstrap ? c.admin_bucket : 'ixbalam-tf-' + c.project_number;
   assert(bootstrap || (state !== c.admin_bucket && state !== c.plans_bucket));
@@ -159,8 +162,8 @@ export function inspect(plan, root, cfg) {
   assert(plan.terraform_version === terraform && plan.format_version === '1.2');
   assert(plan.complete === true && plan.errored === false && typeof plan.applyable === 'boolean');
   for (const key of ['resource_drift', 'deferred_changes', 'action_invocations', 'deferred_action_invocations']) {
-    if (key === 'resource_drift' && root === 'admin' && key in plan) {
-      // inspectAdmin exige equivalencia exacta y no-op del recurso en el plan.
+    if (key === 'resource_drift' && ['admin', 'apex'].includes(root) && key in plan) {
+      // inspectAdmin e inspectApex verifican la relectura y el no-op del recurso.
       assert(Array.isArray(plan[key]));
     } else if (key === 'resource_drift' && ['hosting', 'activation'].includes(root) && plan[key]?.length) {
       checkHostingReadback(plan, cfg, root);
@@ -172,6 +175,13 @@ export function inspect(plan, root, cfg) {
     assert(plan.variables.enable_deploy.value === false);
     const publication = plan.planned_values.outputs?.production_variables;
     if (publication !== undefined) assert(publication.value === null);
+  }
+  if (root === 'apex') {
+    // Comprobar la infraestructura activa con la política completa de activación.
+    // inspectApex exige primero que cada recurso previo sea exactamente no-op.
+    const { hosting, actions } = inspectApex(plan, cfg);
+    assert.deepEqual(inspect(hosting, 'activation', cfg), []);
+    return actions;
   }
   const expected = allowed(root, cfg);
   const activate = root === 'activation';
@@ -225,7 +235,7 @@ export function inspect(plan, root, cfg) {
 // Diagnóstico de campos conocidos sin imprimir direcciones libres ni valores.
 export function hostingMismatch(plan, cfg, root) {
   const expected = allowed(root, cfg);
-  if (root === 'activation') activationPolicy(expected, cfg);
+  if (['activation', 'apex'].includes(root)) activationPolicy(expected, cfg);
   const safe = ['disabled', 'project', 'id', 'name', 'unique_id', 'email', 'member', 'role',
     'description', 'state', 'attribute_condition', 'attribute_mapping', 'actor_providers',
     'display_name', 'etag', 'oidc', 'labels', 'resources', 'timeouts', 'deletion_policy'];
