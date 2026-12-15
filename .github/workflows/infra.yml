@@ -9,10 +9,10 @@ on:
         required: true
         options: [plan, apply]
       root:
-        description: Fase (activation usa el mismo estado que hosting)
+        description: Fase (activation y apex comparten el estado de hosting)
         type: choice
         required: true
-        options: [bootstrap, hosting, activation]
+        options: [bootstrap, hosting, activation, apex]
       sha:
         description: SHA completo vigente de main
         type: string
@@ -41,6 +41,7 @@ env:
   IXBALAM_INFRA_ENABLED: ${{ vars.IXBALAM_INFRA_ENABLED }}
   IXBALAM_SOLO_OWNER: ${{ vars.IXBALAM_SOLO_OWNER }}
   IXBALAM_ACTIVATION_ENABLED: ${{ vars.IXBALAM_ACTIVATION_ENABLED }}
+  IXBALAM_APEX_SHA: ${{ vars.IXBALAM_APEX_SHA }}
   IXBALAM_TARGET_SHA256: ${{ vars[inputs.root == 'bootstrap' && 'IXBALAM_BOOTSTRAP_SHA256' || 'IXBALAM_HOSTING_SHA256'] }}
 
 jobs:

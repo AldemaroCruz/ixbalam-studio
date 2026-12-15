@@ -64,7 +64,9 @@ export function checkBucket(b, name, owner, plans) {
 export function storage(token, cfg, req, fetcher = fetch) {
   const api = 'https://storage.googleapis.com';
   const bucket = '/storage/v1/b/' + cfg.plans_bucket;
-  const prefix = `ixbalam/v1/${req.root}/${req.planRun}/${req.attempt}/`;
+  // Subruta del prefijo privado existente. El recibo y el job identifican la fase apex.
+  const namespace = req.root === 'apex' ? 'hosting/apex' : req.root;
+  const prefix = `ixbalam/v1/${namespace}/${req.planRun}/${req.attempt}/`;
   const headers = { authorization: 'Bearer ' + token };
   const get = url => http(fetcher, url, { headers });
   async function verify() {

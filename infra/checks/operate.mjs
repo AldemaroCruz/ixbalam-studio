@@ -5,10 +5,11 @@ import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan, hostingMismatch } from './plan.mjs';
 import { storage, exchange, seedStorage, checkPoolAccess, checkAccountAccess } from './google.mjs';
 import { adminMismatch } from './admin.mjs';
+import { checkApexAbsent } from './apex.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, checkAccountAccess, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, checkAccountAccess, checkApexAbsent, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -28,8 +29,8 @@ export async function operate(env, event, io = live, stage = () => {}) {
   stage('origen y configuración');
   const req = request(env, event, io.checkout());
   assert(digest(env.IXBALAM_TARGET_SHA256));
-  // Activar es una transición del estado de hosting. Nunca usar una raíz vacía.
-  const directory = req.root === 'activation' ? 'hosting' : req.root;
+  // El dominio y la activación operan sobre el estado de hosting ya existente.
+  const directory = ['activation', 'apex'].includes(req.root) ? 'hosting' : req.root;
   const cfgLock = io.lockfile(directory);
   const get = io.get(env.GH_TOKEN);
   const privileged = env.GITHUB_JOB !== 'preflight';
@@ -120,6 +121,10 @@ export async function operate(env, event, io = live, stage = () => {}) {
     await store.verify();
     await validate();
     if (req.root === 'bootstrap') await store.bootstrapState(actions);
+    if (req.root === 'apex') {
+      stage('verificación de la ausencia del dominio raíz');
+      await io.checkApexAbsent(token, cfg);
+    }
     stage('reserva de uso único');
     await store.reserve();
     // Una denegación o un error posterior a la reserva no libera el plan.
@@ -151,7 +156,7 @@ if (import.meta.main) {
     if (reference) console.log(reference);
   } catch (error) {
     // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
-    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|activation|bootstrap|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|activation|apex|bootstrap|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
     const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
     const stderr = error.stderr?.toString() ?? '';
     const denied = [
