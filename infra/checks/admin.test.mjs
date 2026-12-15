@@ -7,7 +7,6 @@ import { configuration, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
 import { exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { repo } from './github.mjs';
-import { checkHistory } from './recover-pools.mjs';
 
 const admin = '.github/workflows/admin.yml';
 const actor = { id: 25622607 };
@@ -19,38 +18,6 @@ function auth(overrides = {}) {
   }, event: { sender: actor }, reviews: [] };
 }
 const seed = () => auth({ GITHUB_JOB: 'apply', IXBALAM_SEED_ENABLED: 'true' });
-
-test('Admin · el historial solo admite las marcas, series y orden de entradas indexadas', () => {
-  const cfg = config(setup().data);
-  const instances = ['apply', 'plan'].map(index_key => ({
-    index_key, status: 'tainted', attributes: {
-      ...adminResources(cfg).get(`google_iam_workload_identity_pool.infra["${index_key}"]`),
-      id: 'projects/111/locations/global/workloadIdentityPools/ixbalam-infra-' + index_key
-    }
-  }));
-  const state = { version: 4, terraform_version: terraform, serial: 1, lineage: 'm', resources: [{
-    mode: 'managed', name: 'infra', type: 'google_iam_workload_identity_pool',
-    provider: 'provider["registry.terraform.io/hashicorp/google"]', instances
-  }] };
-  const states = [structuredClone(state)];
-  for (const i of instances) {
-    delete i.status;
-    state.serial++;
-    states.push(structuredClone(state));
-  }
-  assert(!checkHistory(states, cfg));
-  states[2].resources[0].instances.reverse();
-  assert(checkHistory(states, cfg));
-  for (const edit of [
-    x => { x.serial++; }, x => { x.lineage = 'n'; }, x => { x.resources.pop(); },
-    x => { x.resources[0].instances[0].attributes.disabled = true; },
-    x => { x.resources[0].instances[1].status = 'tainted'; }
-  ]) {
-    const copy = structuredClone(states);
-    edit(copy[2]);
-    assert.throws(() => checkHistory(copy, cfg));
-  }
-});
 function config(data) {
   return configuration({ operation: 'plan', root: 'admin' }, JSON.stringify(data), lockfile('admin'), targetHash(data));
 }

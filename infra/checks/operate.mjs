@@ -5,11 +5,10 @@ import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
 import { storage, exchange, seedStorage, checkPoolAccess } from './google.mjs';
 import { adminMismatch } from './admin.mjs';
-import { verifyRecovery } from './recover-pools.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
-  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, verifyRecovery, now: Date.now,
+  get: github, workspace, lockfile, storage, exchange, seedStorage, checkPoolAccess, now: Date.now,
   checkout: () => execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim()
 };
 
@@ -77,10 +76,6 @@ export async function operate(env, event, io = live, stage = () => {}) {
     await store.verify();
 
     if (req.operation === 'plan') {
-      if (req.root === 'admin' && !cfg.vars.verified_web) {
-        stage('verificación de las tres generaciones del estado');
-        await io.verifyRecovery(token, cfg);
-      }
       stage('backend de plan');
       tf.init(token, cfg);
       await verify();
@@ -141,7 +136,7 @@ if (import.meta.main) {
     if (reference) console.log(reference);
   } catch (error) {
     // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
-    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform|recover-pools)\.mjs:(\d+):\d+/);
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
     const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
     const stderr = error.stderr?.toString() ?? '';
     const denied = [
