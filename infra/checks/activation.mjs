@@ -66,7 +66,8 @@ export function checkActivation(plan, cfg) {
   assert.deepEqual(oidc.attribute_mapping, mapping);
   assert.equal(oidc.attribute_condition, condition);
   assert.deepEqual(oidc.oidc[0].allowed_audiences ?? [], []);
-  assert(!oidc.oidc[0].jwks_json && !oidc.aws?.length && !oidc.saml?.length);
+  assert([null, undefined, ''].includes(oidc.oidc[0].discovery_uri));
+  assert(!oidc.oidc[0].jwks_json && !oidc.aws?.length && !oidc.saml?.length && !oidc.x509?.length);
   assert.equal(oidc.name, poolName + '/providers/ixbalam-live');
   assert.equal(byName.get(pool).after.name, poolName);
   const account = byName.get(service).after;

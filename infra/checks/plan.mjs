@@ -116,6 +116,8 @@ function allowed(root, c) {
       assert(a.project === c.project_id && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh');
       assert(a.workload_identity_pool_provider_id === 'ixbalam-live' && a.oidc.length === 1);
       assert(a.oidc[0].issuer_uri === 'https://token.actions.githubusercontent.com');
+      assert([null, undefined, ''].includes(a.oidc[0].discovery_uri) && !a.oidc[0].jwks_json);
+      assert(!a.aws?.length && !a.saml?.length && !a.x509?.length);
     });
   }
   return resources;

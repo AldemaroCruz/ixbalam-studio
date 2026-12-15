@@ -179,6 +179,7 @@ for (const [name, edit] of [
   ['rol amplio', l => l.at(-1).change.after.role = 'roles/owner'],
   ['otro principal', l => l.at(-2).change.after.member += '9'],
   ['destino ajeno', l => l[1].change.after.site_id = 'other'],
+  ['documento de descubrimiento alternativo', l => l[5].change.after.oidc[0].discovery_uri = 'https://example.invalid'],
   ['otro emisor', l => l[5].change.after.oidc[0].issuer_uri = 'https://example.invalid'],
   ['condición relajada', l => l[5].change.after.attribute_condition = 'true'],
   ['mapeo cambiado', l => l[5].change.after.attribute_mapping['google.subject'] = 'assertion.sub'],

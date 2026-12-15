@@ -140,8 +140,15 @@ function match(field, value, expected) {
   if (field === 'permissions') return assert.deepEqual([...value].sort(), [...expected].sort());
   if (field === 'condition' || field === 'oidc') {
     const values = (value ?? []).map(item => {
-      const { description, jwks_json, ...rest } = item;
-      assert(!description && !jwks_json);
+      if (field === 'oidc') {
+        // google 8.12.0 incluye discovery_uri aunque no se haya configurado.
+        const { discovery_uri, jwks_json, ...rest } = item;
+        assert([null, undefined, ''].includes(discovery_uri));
+        assert([null, undefined, ''].includes(jwks_json));
+        return rest;
+      }
+      const { description, ...rest } = item;
+      assert([null, undefined, ''].includes(description));
       return rest;
     });
     return assert.deepEqual(values, expected);
@@ -183,7 +190,7 @@ export function inspectAdmin(plan, cfg) {
       match(field, c.after[field], value);
     }
     if (type === 'google_storage_bucket') validateBucket(address.split('.')[1], c.after);
-    if (type === 'google_iam_workload_identity_pool_provider') assert(!c.after.aws?.length && !c.after.saml?.length);
+    if (type === 'google_iam_workload_identity_pool_provider') assert(!c.after.aws?.length && !c.after.saml?.length && !c.after.x509?.length);
     if (type === 'google_project_iam_custom_role') assert(c.after.stage === 'GA' && !c.after.deleted);
     expected.delete(address);
   }
