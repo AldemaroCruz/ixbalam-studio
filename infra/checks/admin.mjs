@@ -108,9 +108,9 @@ export function adminResources(cfg) {
     const path = `projects/${number}/locations/global/workloadIdentityPools/${pool}`;
     const audience = `https://iam.googleapis.com/${path}/providers/github`;
     add(`google_service_account.infra["${op}"]`, { project, account_id: pool, disabled: false });
-    add(`google_iam_workload_identity_pool.infra["${op}"]`, { project, workload_identity_pool_id: pool, disabled: false });
+    add(`google_iam_workload_identity_pool.infra["${op}"]`, { project: number, workload_identity_pool_id: pool, disabled: false });
     add(`google_iam_workload_identity_pool_provider.github["${op}"]`, {
-      project, workload_identity_pool_id: pool, workload_identity_pool_provider_id: 'github', disabled: false,
+      project: number, workload_identity_pool_id: pool, workload_identity_pool_provider_id: 'github', disabled: false,
       attribute_mapping: {
         'google.subject': "assertion.repository_id + ':' + assertion.environment",
         'attribute.repository_id': 'assertion.repository_id', 'attribute.actor_id': 'assertion.actor_id'

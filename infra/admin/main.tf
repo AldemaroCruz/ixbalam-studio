@@ -95,7 +95,7 @@ resource "google_service_account" "infra" {
 
 resource "google_iam_workload_identity_pool" "infra" {
   for_each                  = local.owners
-  project                   = local.project
+  project                   = var.admin_number
   workload_identity_pool_id = "ixbalam-infra-${each.key}"
   disabled                  = false
   depends_on                = [google_project_service.admin]
@@ -103,7 +103,7 @@ resource "google_iam_workload_identity_pool" "infra" {
 
 resource "google_iam_workload_identity_pool_provider" "github" {
   for_each                           = local.owners
-  project                            = local.project
+  project                            = var.admin_number
   workload_identity_pool_id          = google_iam_workload_identity_pool.infra[each.key].workload_identity_pool_id
   workload_identity_pool_provider_id = "github"
   disabled                           = false
