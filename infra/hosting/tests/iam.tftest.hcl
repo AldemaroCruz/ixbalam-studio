@@ -2,10 +2,15 @@ mock_provider "google" {}
 mock_provider "google-beta" {}
 
 variables {
-  project_id = "ixbalam-example-test"
+  project_id     = "ixbalam-example-test"
+  project_number = "222"
 }
 run "initially_disabled" {
   command = plan
+  assert {
+    condition     = google_iam_workload_identity_pool.github.project == var.project_number && google_iam_workload_identity_pool_provider.github.project == var.project_number && google_service_account.release.project == var.project_id
+    error_message = "La federación debe usar el número del mismo proyecto web."
+  }
   assert {
     condition     = google_service_account.release.disabled && google_iam_workload_identity_pool.github.disabled && google_iam_workload_identity_pool_provider.github.disabled
     error_message = "Las identidades de publicación deben empezar deshabilitadas."

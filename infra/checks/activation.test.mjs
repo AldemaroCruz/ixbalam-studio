@@ -58,7 +58,7 @@ test('Activación · solo relee listas vacías del proveedor deshabilitado exact
       transition(p);
       const row = p.resource_changes[5];
       const { before, after } = row.change;
-      const id = before.name.replace('/222/', '/' + before.project + '/');
+      const id = before.name;
       for (const v of [before, after]) Object.assign(v, { id, state: 'ACTIVE', actor_providers: [] });
       const prior = { ...structuredClone(before), actor_providers: bad ? ['otro'] : null };
       p.resource_drift = [{ ...row, change: { actions: ['update'], before: prior, after: structuredClone(before) } }];
@@ -71,6 +71,46 @@ test('Activación · solo relee listas vacías del proveedor deshabilitado exact
       await s.invoke('apply', approval());
       assert(s.objects.has('used'));
     }
+  }
+});
+
+function disableRelease(plan) {
+  const row = plan.resource_changes.find(r => r.address === 'google_service_account.release');
+  const email = 'ixbalam-hosting@' + row.change.after.project + '.iam.gserviceaccount.com';
+  const id = 'projects/' + row.change.after.project + '/serviceAccounts/' + email;
+  Object.assign(row.change.after, { id, email, name: id });
+  for (const r of plan.resource_changes) {
+    r.change.before = structuredClone(r.change.after);
+    r.change.actions = ['no-op'];
+  }
+  row.change.actions = ['update'];
+  row.change.before.disabled = false;
+  return row.change;
+}
+
+test('Hosting · desactiva únicamente la cuenta recién creada sin conceder acceso', async () => {
+  const s = setup('hosting');
+  s.editPlan = disableRelease;
+  const result = await s.invoke('plan', approval());
+  assert.deepEqual(JSON.parse(result.split('IXBALAM_PLAN_REF=')[1]).actions, ['update google_service_account.release']);
+  await s.invoke('apply', approval());
+  assert(s.objects.has('used'));
+});
+
+test('Hosting · impide mezclar la desactivación con cambios, delegación o identidades ajenas', async () => {
+  for (const edit of [
+    c => { c.before.disabled = true; }, c => { c.after.disabled = false; },
+    c => { c.after.display_name = 'otro'; }, c => { c.after_unknown.email = true; },
+    c => { c.before.email = c.after.email = 'otro'; }, c => { c.before.id = c.after.id = 'otro'; },
+    (_, rows) => { rows[0].change.actions = ['create']; rows[0].change.before = null; },
+    (_, rows) => { rows[4].change.before.project = rows[4].change.after.project = '111'; },
+    (_, rows) => { rows[5].change.before.actor_providers = rows[5].change.after.actor_providers = ['otro']; },
+    (_, rows) => { rows[5].change.before.attribute_condition = rows[5].change.after.attribute_condition = 'true'; }
+  ]) {
+    const s = setup('hosting');
+    s.editPlan = p => edit(disableRelease(p), p.resource_changes);
+    await assert.rejects(s.invoke('plan', approval()));
+    assert.equal(s.objects.size, 0);
   }
 });
 

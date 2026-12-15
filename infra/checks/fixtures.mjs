@@ -5,6 +5,7 @@ import { storage } from './google.mjs';
 import { hash, targetHash, terraform } from './plan.mjs';
 import { lockfile } from './terraform.mjs';
 import { operate } from './operate.mjs';
+import { condition, mapping } from './activation.mjs';
 
 export const sha = 'b'.repeat(40);
 const ref = 'refs/heads/main';
@@ -106,9 +107,10 @@ export function model(root, vars) {
     add('google_service_account.release', { project, account_id: 'ixbalam-hosting', disabled: true });
     add('google_project_iam_custom_role.release', { project, role_id: 'ixbalamHostingRelease',
       permissions: ['firebasehosting.sites.get', 'firebasehosting.sites.update'] });
-    const pool = { project, disabled: true, workload_identity_pool_id: 'ixbalam-gh' };
+    const pool = { project: vars.project_number, disabled: true, workload_identity_pool_id: 'ixbalam-gh' };
     add('google_iam_workload_identity_pool.github', pool);
     add('google_iam_workload_identity_pool_provider.github', { ...pool,
+      attribute_condition: condition, attribute_mapping: { ...mapping },
       workload_identity_pool_provider_id: 'ixbalam-live', oidc: [{ issuer_uri: 'https://token.actions.githubusercontent.com' }] });
   }
   const apis = bootstrap ? ['cloudresourcemanager', 'serviceusage', 'storage']
@@ -239,7 +241,7 @@ export function scenario(root = 'hosting') {
           const vars = root === 'bootstrap'
             ? { project_id: data.project_id, billing_account: data.billing_account, state_location: data.state_location,
               folder_id: data.folder_id, project_number: data.project_number }
-            : { project_id: data.project_id, enable_deploy: false };
+            : { project_id: data.project_id, project_number: data.project_number, enable_deploy: false };
           const plan = model(root, vars);
           settings.editPlan?.(plan);
           if (root === 'bootstrap') settings.project = plan.resource_changes[0].change.after;
