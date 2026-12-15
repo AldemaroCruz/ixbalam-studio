@@ -214,7 +214,10 @@ test('Infra · sin cambios no existe binario ni oferta de aplicación', async ()
   const s = scenario();
   s.editPlan = p => {
     p.applyable = false;
-    for (const r of p.resource_changes) r.change.actions = ['no-op'];
+    for (const r of p.resource_changes) {
+      r.change.actions = ['no-op'];
+      r.change.before = structuredClone(r.change.after);
+    }
   };
   const summary = await s.invoke();
   assert.match(summary, /Sin altas/);

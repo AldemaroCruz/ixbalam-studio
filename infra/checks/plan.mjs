@@ -41,6 +41,7 @@ export function configuration(req, raw, lock, approvedTarget) {
     Object.assign(vars, { project_number: c.project_number, billing_account: c.billing_account,
       state_location: c.state_location, folder_id: c.folder_id });
   } else {
+    vars.project_number = c.project_number;
     vars.enable_deploy = req.root === 'activation';
   }
   const state = bootstrap ? c.admin_bucket : 'ixbalam-tf-' + c.project_number;
@@ -103,11 +104,14 @@ function allowed(root, c) {
       assert.deepEqual([...a.permissions].sort(), permissions);
     });
     resources.set('google_iam_workload_identity_pool.github', a =>
-      assert(a.project === c.project_id && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh'));
+      assert(a.project === c.project_number && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh'));
     resources.set('google_iam_workload_identity_pool_provider.github', a => {
-      assert(a.project === c.project_id && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh');
+      assert(a.project === c.project_number && a.disabled === disabled && a.workload_identity_pool_id === 'ixbalam-gh');
       assert(a.workload_identity_pool_provider_id === 'ixbalam-live' && a.oidc.length === 1);
       assert(a.oidc[0].issuer_uri === 'https://token.actions.githubusercontent.com');
+      assert.deepEqual(a.oidc[0].allowed_audiences ?? [], []);
+      assert.deepEqual(a.attribute_mapping, mapping);
+      assert.equal(a.attribute_condition, condition);
       assert([null, undefined, ''].includes(a.oidc[0].discovery_uri) && !a.oidc[0].jwks_json);
       assert(!a.aws?.length && !a.saml?.length && !a.x509?.length && !a.actor_providers?.length);
     });
@@ -126,7 +130,7 @@ function checkProviderReadback(plan, cfg, root) {
   assert.deepEqual(r.change.actions, ['update']);
   assert.deepEqual(row.change.before, r.change.after);
   const fields = {
-    project: cfg.project_id, workload_identity_pool_id: 'ixbalam-gh',
+    project: cfg.project_number, workload_identity_pool_id: 'ixbalam-gh',
     workload_identity_pool_provider_id: 'ixbalam-live', disabled: true,
     attribute_mapping: mapping, attribute_condition: condition,
     oidc: [{ issuer_uri: 'https://token.actions.githubusercontent.com', allowed_audiences: [] }]
@@ -174,12 +178,27 @@ export function inspect(plan, root, cfg) {
     if (project) {
       if (change.importing) summary.push('import google_project.web');
     } else if (activate) {
-      // Ninguna operación ordinaria obtiene permiso para actualizar o crear IAM.
+      // La concesión de acceso a publicación se revisa solo en activación.
       if (change.actions[0] !== 'no-op') summary.push(change.actions[0] + ' ' + address);
+    } else if (root === 'hosting' && address === 'google_service_account.release' && change.actions[0] === 'update') {
+      // google 8.12.0 crea la cuenta con el valor inicial de IAM. Corregir
+      // solo disabled en un plan independiente, antes de autorizar vínculos.
+      const email = 'ixbalam-hosting@' + cfg.project_id + '.iam.gserviceaccount.com';
+      const identity = 'projects/' + cfg.project_id + '/serviceAccounts/' + email;
+      assert.deepEqual(change.actions, ['update']);
+      assert(change.before.disabled === false && change.after.disabled === true);
+      assert.equal(change.before.name, identity);
+      assert.equal(change.before.email, email);
+      assert.equal(change.before.id, identity);
+      assert.deepEqual(change.after, { ...change.before, disabled: true });
+      assert(Object.values(change.after_unknown ?? {}).every(x => x === false));
+      assert(plan.resource_changes.every(r => r === resource ||
+        (r.change.actions.length === 1 && r.change.actions[0] === 'no-op')));
+      summary.push('update ' + address);
     } else {
       assert(change.actions.length === 1 && ['create', 'no-op'].includes(change.actions[0]));
     }
-    if (root === 'bootstrap' && change.actions[0] === 'no-op') assert.deepEqual(change.before, change.after);
+    if (change.actions[0] === 'no-op') assert.deepEqual(change.before, change.after);
     if (change.actions[0] === 'create') {
       assert(change.before === null);
       if (!activate) summary.push(`create ${address}`);
