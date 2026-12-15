@@ -187,8 +187,16 @@ async function planOrigin(get, req) {
     assert(run.actor?.id === ownerId && run.triggering_actor?.id === ownerId);
   }
   const jobs = await pages(get, path + '/attempts/1/jobs', 'jobs');
+  // GitHub puede conservar la expresión del nombre cuando omite un job.
+  // Solo se admite la expresión exacta del workflow y sin pasos ejecutados.
+  const template = admin
+    ? "${{ (((inputs.operation == 'seed') && 'Seed') || 'Apply') }} admin"
+    : 'Apply ${{ inputs.root }}';
+  const skipped = jobs.filter(job => job.conclusion === 'skipped');
+  assert(skipped.length === 1 && Array.isArray(skipped[0].steps) && skipped[0].steps.length === 0);
+  const applyName = skipped[0].name === template ? template : `Apply ${req.root}`;
   completed(run, jobs, new Map([
-    ['Preflight', 'success'], [`Plan ${req.root}`, 'success'], [`Apply ${req.root}`, 'skipped']
+    ['Preflight', 'success'], [`Plan ${req.root}`, 'success'], [applyName, 'skipped']
   ]));
   const started = Date.parse(run.created_at);
   assert(Number.isFinite(started));

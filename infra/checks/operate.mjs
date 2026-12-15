@@ -4,6 +4,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { digest, github, request, verifyGitHub } from './github.mjs';
 import { configuration, inspect, receipt, checkPlan } from './plan.mjs';
 import { storage, exchange, seedStorage } from './google.mjs';
+import { adminMismatch } from './admin.mjs';
 import { lockfile, workspace } from './terraform.mjs';
 
 const live = {
@@ -52,6 +53,18 @@ export async function operate(env, event, io = live, stage = () => {}) {
     return 'Almacenamiento inicial verificado. Cerrar la habilitación seed antes del plan.';
   }
   const tf = io.workspace(directory, env.RUNNER_TEMP);
+  function review(bytes) {
+    const plan = tf.show(bytes);
+    try {
+      return inspect(plan, req.root, cfg);
+    } catch (error) {
+      if (req.root === 'admin') {
+        const issues = adminMismatch(plan, cfg);
+        if (issues) stage('política administrativa · ' + issues);
+      }
+      throw error;
+    }
+  }
   try {
     stage('instalación verificada');
     await tf.install();
@@ -69,7 +82,7 @@ export async function operate(env, event, io = live, stage = () => {}) {
       stage('generación del plan');
       const bytes = tf.plan(cfg);
       stage('política de cambios');
-      const actions = inspect(tf.show(bytes), req.root, cfg);
+      const actions = review(bytes);
       if (!actions.length) return 'Sin altas pendientes. No hay un plan para aplicar.';
       await verify();
       stage('almacenamiento privado');
@@ -90,7 +103,7 @@ export async function operate(env, event, io = live, stage = () => {}) {
     stage('backend de aplicación');
     tf.init(token, cfg);
     stage('segunda revisión del plan');
-    const actions = inspect(tf.show(bytes), req.root, cfg);
+    const actions = review(bytes);
     assert(actions.length);
     await store.verify();
     await validate();
@@ -117,9 +130,21 @@ if (import.meta.main) {
     // Exponer solo el recibo público ya validado. Nunca imprimir el objeto cfg.
     const reference = result.split('\n').find(line => line.startsWith('IXBALAM_PLAN_REF='));
     if (reference) console.log(reference);
-  } catch {
-    // Los errores de Terraform, Google y las aserciones pueden contener valores privados.
-    console.error(`::error::Operación bloqueada en la etapa de ${stage}. Revisá la evidencia privada.`);
+  } catch (error) {
+    // Solo nombres conocidos y líneas del código revisado. No imprimir stderr.
+    const frame = String(error.stack ?? '').match(/at [^\n]*\/infra\/checks\/(admin|plan|github|google|operate|terraform)\.mjs:(\d+):\d+/);
+    const where = frame ? ' (' + frame[1] + '.mjs L' + frame[2] + ')' : '';
+    const stderr = error.stderr?.toString() ?? '';
+    const denied = [
+      'storage.objects.create', 'storage.objects.get', 'storage.objects.delete', 'storage.objects.list',
+      'storage.buckets.get', 'storage.buckets.create', 'storage.buckets.getIamPolicy', 'storage.buckets.setIamPolicy',
+      'resourcemanager.projects.get', 'resourcemanager.projects.getIamPolicy', 'resourcemanager.projects.setIamPolicy',
+      'serviceusage.services.enable', 'serviceusage.services.use', 'serviceusage.services.list',
+      'iam.roles.get', 'iam.roles.create', 'iam.serviceAccounts.getIamPolicy', 'iam.serviceAccounts.setIamPolicy',
+      'iam.serviceAccounts.create', 'iam.workloadIdentityPools.create', 'iam.workloadIdentityPoolProviders.create'
+    ].filter(permission => stderr.includes(permission));
+    const hint = denied.length ? ' · Revisar ' + denied.join(', ') : '';
+    console.error(`::error::Operación bloqueada en la etapa de ${stage}${where}${hint}. Revisá la evidencia privada.`);
     process.exitCode = 1;
   }
 }
