@@ -129,7 +129,7 @@ export function inspect(plan, root, cfg) {
   assert(plan.complete === true && plan.errored === false && typeof plan.applyable === 'boolean');
   for (const key of ['resource_drift', 'deferred_changes', 'action_invocations', 'deferred_action_invocations']) {
     if (key === 'resource_drift' && root === 'admin' && key in plan) {
-      // inspectAdmin exige equivalencia exacta y no-op del miembro en el plan.
+      // inspectAdmin exige equivalencia exacta y no-op del recurso en el plan.
       assert(Array.isArray(plan[key]));
     } else if (key in plan) assert.deepEqual(plan[key], []);
   }

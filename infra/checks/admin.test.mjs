@@ -300,3 +300,35 @@ test('Admin · rechaza cambios de recursos, permisos, importación y actualizaci
     assert.equal(s.objects.size, 0);
   }
 });
+
+function bucketRefresh(plan) {
+  const row = plan.resource_changes.find(r => r.address === 'google_storage_bucket.plans');
+  const automatic = { 'goog-terraform-provisioned': 'true' };
+  const before = { ...row.change.after, updated: '2026-01-01T12:00:00Z', labels: null, effective_labels: automatic };
+  const after = { ...before, updated: '2026-01-01T12:00:25Z', labels: {} };
+  row.change = { actions: ['no-op'], before: structuredClone(after), after };
+  plan.resource_drift = [{ ...row, change: { actions: ['update'], before, after: structuredClone(after) } }];
+  return row;
+}
+
+test('Admin · releer fecha de cambios IAM y etiqueta automática no permite escrituras', async () => {
+  const s = setup();
+  s.edit = bucketRefresh;
+  const ref = JSON.parse((await s.invoke('plan', auth())).split('IXBALAM_PLAN_REF=')[1]);
+  assert.equal(ref.actions.length, 35);
+  assert(!ref.actions.includes('create google_storage_bucket.plans'));
+  await s.invoke('apply', auth());
+});
+
+test('Admin · retención, etiquetas externas, permisos y actividad real permanecen bloqueados', async () => {
+  for (const edit of [
+    d => { d.before.labels = { externa: 'true' }; }, d => { d.before.effective_labels = {}; },
+    d => { d.before.updated = '2027-01-01T00:00:00Z'; }, d => { d.before.public_access_prevention = 'inherited'; },
+    d => { d.before.soft_delete_policy = []; }, (d, row) => { row.change.actions = ['update']; }
+  ]) {
+    const s = setup();
+    s.edit = p => { const row = bucketRefresh(p); edit(p.resource_drift[0].change, row); };
+    await assert.rejects(s.invoke('plan', auth()));
+    assert.equal(s.objects.size, 0);
+  }
+});
