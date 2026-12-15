@@ -1,5 +1,6 @@
 // Contrato independiente del proveedor Terraform. Solo altas conocidas y sin deriva.
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { digits, digest, repo } from './github.mjs';
 
 export function adminConfiguration(c, lock, target, operation) {
@@ -137,6 +138,8 @@ export function adminResources(cfg) {
 }
 
 function match(field, value, expected) {
+  // StorageBucketIamUpdater.GetResourceId devuelve b/<nombre> al refrescar.
+  if (field === 'bucket' && value === 'b/' + expected) return;
   if (field === 'permissions') return assert.deepEqual([...value].sort(), [...expected].sort());
   if (field === 'condition' || field === 'oidc') {
     const values = (value ?? []).map(item => {
@@ -168,8 +171,37 @@ function validateBucket(key, b) {
   }
 }
 
+function normalizedMember(value, fields) {
+  for (const [field, expected] of Object.entries(fields)) match(field, value[field], expected);
+  const { etag, ...rest } = value;
+  assert(typeof etag === 'string' && etag.length > 0);
+  if (fields.bucket) rest.bucket = fields.bucket;
+  return rest;
+}
+
+// Al agregar varios miembros, Google cambia el etag de la política compartida.
+// Esto compara la instantánea y la lectura. No habilita actualizaciones de Terraform.
+function verifyMemberReadback(plan, expected) {
+  const seen = new Set();
+  for (const r of plan.resource_drift ?? []) {
+    const fields = expected.get(r.address);
+    const row = plan.resource_changes.find(c => c.address === r.address);
+    assert(fields && row && !seen.has(r.address));
+    seen.add(r.address);
+    assert(r.mode === 'managed' && r.provider_name === row.provider_name && r.type === row.type);
+    assert(['google_storage_bucket_iam_member', 'google_service_account_iam_member',
+      'google_project_iam_member'].includes(r.type));
+    assert(!r.previous_address && !r.deposed && !r.change.importing && !r.change.replace_paths?.length);
+    assert.deepEqual(r.change.actions, ['update']);
+    assert.deepEqual(row.change.actions, ['no-op']);
+    assert.deepEqual(row.change.before, r.change.after);
+    assert.deepEqual(normalizedMember(r.change.before, fields), normalizedMember(r.change.after, fields));
+  }
+}
+
 export function inspectAdmin(plan, cfg) {
   const expected = adminResources(cfg);
+  verifyMemberReadback(plan, expected);
   const created = [];
   for (const r of plan.resource_changes) {
     const { address, type, change: c } = r;
@@ -204,6 +236,18 @@ export function adminMismatch(plan, cfg) {
   const issues = new Set();
   const resources = adminResources(cfg);
   const rows = Array.isArray(plan.resource_changes) ? plan.resource_changes : [];
+  for (const drift of plan.resource_drift ?? []) {
+    const address = drift.address;
+    if (!resources.has(address)) { issues.add('deriva fuera del contrato'); continue; }
+    const before = drift.change?.before ?? {};
+    const after = drift.change?.after ?? {};
+    const allowed = ['etag', 'bucket', 'name', 'id', 'versioning', 'role', 'member', 'condition', 'project', 'service',
+      'metageneration', 'generation', 'enabled', 'labels', 'effective_labels', 'updated', 'time_created',
+      'soft_delete_policy', 'lifecycle_rule', 'deletion_policy', 'state', 'disabled', 'description'];
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter(k => !isDeepStrictEqual(before[k], after[k])).map(k => allowed.includes(k) ? k : 'otro');
+    issues.add('relectura ' + address.split('[')[0] + ' ' + keys.join('/'));
+  }
   const known = value => value === false || (value && typeof value === 'object' && Object.values(value).every(known));
   if (rows.some(row => !resources.has(row.address))) issues.add('recurso fuera de contrato');
   for (const [address, fields] of resources) {

@@ -128,7 +128,10 @@ export function inspect(plan, root, cfg) {
   assert(plan.terraform_version === terraform && plan.format_version === '1.2');
   assert(plan.complete === true && plan.errored === false && typeof plan.applyable === 'boolean');
   for (const key of ['resource_drift', 'deferred_changes', 'action_invocations', 'deferred_action_invocations']) {
-    if (key in plan) assert.deepEqual(plan[key], []);
+    if (key === 'resource_drift' && root === 'admin' && key in plan) {
+      // inspectAdmin exige equivalencia exacta y no-op del miembro en el plan.
+      assert(Array.isArray(plan[key]));
+    } else if (key in plan) assert.deepEqual(plan[key], []);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(plan.variables).map(([k, v]) => [k, v.value])), cfg.vars);
   if (root === 'admin') return inspectAdmin(plan, cfg);
