@@ -1,7 +1,9 @@
-mock_provider "google" {
-  mock_resource "google_project" {
-    defaults = { number = "222" }
-  }
+mock_provider "google" {}
+
+override_resource {
+  target          = google_project.web
+  override_during = plan
+  values          = { number = "222" }
 }
 
 variables {
